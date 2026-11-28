@@ -22,6 +22,9 @@ body { height: 100%; width: 100%; padding: 0; margin: 0; }
    never applied then: the map only turns after a compass grant and a heading, both of
    which arrive after the first frame. */
 body.map-rotated { overflow: hidden; }
+/* The address-suggestion list sizes itself from the map's height, which while turned is the
+   oversized square's rather than the screen's. */
+body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
 .map-ui-layer {
   position: fixed;
   top: 0; right: 0; bottom: 0; left: 0;

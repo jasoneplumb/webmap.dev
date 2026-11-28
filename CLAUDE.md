@@ -63,7 +63,7 @@ docs/adr/                    # Architecture Decision Records
 
 **One heading indicator, two sources.** `selectHeading()` in `heading.ts` picks GPS course above 0.5 m/s and the device compass below it; `heading-indicator.ts` draws it. The compass grant rides on the first-run consent tap because iOS will not grant orientation without a user gesture. See [ADR-008](docs/adr/ADR-008-heading-source-selection.md).
 
-**Two map orientations.** North-up is the default and leaves Leaflet untouched. Tapping the enabled compass rose switches to direction-up, where `map-orientation.ts` rotates an oversized `#map` with a CSS transform so the drawn heading points up; it steps only on a change of more than 5° and pivots about the GPS position. The choice is `state.orientationMode`, stored in `localStorage`; it is effective only with a compass grant. Rotation math and mode rules are pure functions in `map-rotation.ts`. See [ADR-009](docs/adr/ADR-009-map-rotation-mechanism.md).
+**Two map orientations.** North-up is the default and leaves Leaflet untouched. Tapping the enabled compass rose switches to direction-up, where `map-orientation.ts` rotates an oversized `#map` with a CSS transform so the drawn heading points up; it steps only on a change of more than 5° and pivots about the GPS position. The choice is `state.orientationMode`, stored in `localStorage`; it is effective only with a compass grant. While turned, the rose shows the map's north, and `getBounds()` / `getBoundsZoom()` answer for the visible screen while `getSize()` reports the oversized square. Rotation math and mode rules are pure functions in `map-rotation.ts`. See [ADR-009](docs/adr/ADR-009-map-rotation-mechanism.md).
 
 ## Notes
 

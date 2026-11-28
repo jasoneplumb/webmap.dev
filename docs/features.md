@@ -83,7 +83,7 @@ The mode chip in the pill shows the active profile.
 
 ## Device-Orientation Compass
 
-**What it does.** Bottom-left compass rose that rotates so true north stays at the top, regardless of how the device is physically held. It also feeds the heading ring, which is what gives you a direction while standing still.
+**What it does.** Bottom-left compass rose that rotates so true north stays at the top, regardless of how the device is physically held. While the map is turned in direction up, it points to the map's north instead. It also feeds the heading ring, which is what gives you a direction while standing still.
 
 **How to use:** on a phone, nothing — the first-run consent screen offers the compass already ticked, and accepting turns it on. iOS only grants sensor access from a deliberate tap, and that accept tap is it, so there is no second prompt and nothing to find.
 
@@ -92,7 +92,9 @@ If you unticked it, or your install predates the option, tap the compass rose an
 **North up and direction up.** Once the compass is enabled, tapping the rose switches the map between two orientations:
 
 - **North up** (default) — the map does not turn. This is how the app behaved before the choice existed.
-- **Direction up** — the map turns so your direction points up the screen. It uses the same direction as the heading ring: travel direction while moving, the way you are facing while stopped. The map re-turns only when that direction has moved more than 5° from what is on screen, and it turns about your GPS position, so the blue dot stays where it is.
+- **Direction up** — the map turns so your direction points up the screen. It uses the same direction as the heading ring: travel direction while moving, the way you are facing while stopped. The map re-turns only when that direction has moved more than 5° from what is on screen, and it turns about your GPS position, so the blue dot stays where it is. If you have panned your position off the screen, it turns about the centre of the screen instead.
+
+Popups, tooltips and pins stay upright while the map is turned, and the arrow keys pan along the screen's axes. The compass rose points to the map's north, which differs from where your device points when the map is following your direction of travel. The hillshade overlay is lit from a fixed direction on the map, so its light source turns with the map.
 
 The rose's ring is blue and thicker in direction up. The choice is remembered across reloads. Without the compass enabled the map is always north up, and the tap that enables the compass does not also switch the orientation. On a desktop or laptop, where there is no rose, the map is always north up.
 

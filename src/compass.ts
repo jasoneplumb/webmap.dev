@@ -1,8 +1,10 @@
 // Compass widget — bottom-left SVG rose that rotates by -deviceHeading so N points at true north.
 //
 // Once the compass is enabled, a tap on the rose switches the map between north-up and
-// direction-up (#366, ADR-009). The rose itself keeps answering "where is north relative to
-// the device" in both modes; map-orientation.ts owns turning the map.
+// direction-up (#366, ADR-009). While the map is turned the rose shows the MAP's north, so the
+// two cannot disagree when the map follows GPS course and the device points elsewhere (#370);
+// otherwise it shows where north is relative to the device. map-orientation.ts owns turning
+// the map.
 //
 // The rose is no longer the only consumer of the heading: every reading is low-passed into
 // state.compassHeadingDeg, which heading-indicator.ts uses to give a standing user a direction
@@ -19,7 +21,13 @@ import {
 } from './heading';
 import { scheduleHeadingIndicatorUpdate } from './heading-indicator';
 import { isPointerDeviceNow } from './device';
-import { toggleOrientationMode, updateMapOrientation } from './map-orientation';
+import {
+  onMapBearingChange,
+  toggleOrientationMode,
+  turnedMapBearing,
+  updateMapOrientation,
+} from './map-orientation';
+import { roseAngleDeg } from './map-rotation';
 
 const COMPASS_HTML = `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <circle cx="20" cy="20" r="18" fill="rgba(255,255,255,0.92)" stroke="#444" stroke-width="1.5"/>
@@ -44,7 +52,7 @@ export interface CompassControl {
 }
 
 export function addCompassControl(map: L.Map, state: AppState): CompassControl {
-  // The rose answers "which way is the device facing", and only a magnetometer can answer it.
+  // The rose answers "which way is north", and both that and direction-up need a magnetometer.
   // A desktop or laptop has none, so the control was a permanently-north glyph occupying a slot
   // in the bottom-left column. Not mounted there at all, rather than hidden: the existing
   // `compass-rose--unavailable` rule is visibility:hidden, which keeps the box and would leave
@@ -61,6 +69,7 @@ export function addCompassControl(map: L.Map, state: AppState): CompassControl {
   }
 
   let unsubscribe: (() => void) | null = null;
+  let unsubscribeBearing: (() => void) | null = null;
   let button: HTMLButtonElement | null = null;
   /**
    * The angle actually written to CSS, kept unwrapped rather than normalized. See
@@ -69,7 +78,7 @@ export function addCompassControl(map: L.Map, state: AppState): CompassControl {
    * way. Null until the first reading, which lands without easing.
    */
   let roseDeg: number | null = null;
-  /** Latest stage-1 heading the rose is easing toward, unwrapped like roseDeg. */
+  /** Latest angle the rose is easing toward (see roseAngleDeg), unwrapped like roseDeg. */
   let roseTargetDeg: number | null = null;
   let roseRaf: number | null = null;
   let roseLastMs: number | null = null;
@@ -85,8 +94,8 @@ export function addCompassControl(map: L.Map, state: AppState): CompassControl {
    *
    * It cannot simply reuse the marker's eased value: above walking pace the marker draws
    * GPS course, and a north indicator that swung to travel direction would be answering a
-   * different question. So the rose eases its own device-facing angle, with the marker's
-   * rate and formula so the two settle alike.
+   * different question. So the rose eases its own angle — device-facing, or the map's bearing
+   * while the map is turned — with the marker's rate and formula so the two settle alike.
    */
   function stepRose(nowMs: number): void {
     roseRaf = null;
@@ -108,6 +117,17 @@ export function addCompassControl(map: L.Map, state: AppState): CompassControl {
   function scheduleRose(): void {
     if (roseRaf !== null) return;
     roseRaf = requestAnimationFrame(stepRose);
+  }
+
+  /** Point the rose at whatever it should currently show and ease there. */
+  function retargetRose(): void {
+    // With nothing to show, a rose that has already been turned goes back to upright: the map
+    // can be turned by GPS course before the compass has ever reported.
+    const target = roseAngleDeg(turnedMapBearing(), state.compassHeadingDeg)
+      ?? (roseTargetDeg === null ? null : 0);
+    if (target === null) return;
+    roseTargetDeg = roseTargetDeg === null ? target : unwrapHeadingDeg(roseTargetDeg, target);
+    scheduleRose();
   }
 
   /** Button presentation only — the caller owns state.compassPermission. */
@@ -144,10 +164,7 @@ export function addCompassControl(map: L.Map, state: AppState): CompassControl {
       state.compassHeadingDeg = state.compassHeadingDeg === null
         ? heading
         : smoothHeadingDeg(state.compassHeadingDeg, heading, COMPASS_SMOOTH_FACTOR);
-      // Negated: rotating the rose the other way is what keeps N pointing at true north.
-      const target = -state.compassHeadingDeg;
-      roseTargetDeg = roseTargetDeg === null ? target : unwrapHeadingDeg(roseTargetDeg, target);
-      scheduleRose();
+      retargetRose();
       scheduleHeadingIndicatorUpdate(state);
     });
   }
@@ -195,6 +212,10 @@ export function addCompassControl(map: L.Map, state: AppState): CompassControl {
         void requestOrientationPermission().then(applyPermission);
       });
 
+      // A tap that switches orientation, or a step driven by GPS course, moves the map's north
+      // without any compass reading.
+      unsubscribeBearing = onMapBearingChange(retargetRose);
+
       // A grant that arrived before the control existed (consent resolves first on a fresh
       // install) still has to start the stream.
       if (state.compassPermission === 'granted') startStreaming();
@@ -206,6 +227,8 @@ export function addCompassControl(map: L.Map, state: AppState): CompassControl {
         unsubscribe();
         unsubscribe = null;
       }
+      unsubscribeBearing?.();
+      unsubscribeBearing = null;
       // Drop the accumulators with the button they were driving, so a later remount starts
       // from the first reading instead of unwinding from a stale angle.
       if (roseRaf !== null) {

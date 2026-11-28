@@ -137,6 +137,8 @@ If gate 1 fails and cannot be fixed, the mechanism is rejected: try the runner-u
 - Hillshade lighting turns with the map. Its sun direction is fixed in map space, not screen space.
 - The compass rose sits in the unrotated layer and keeps showing device-relative north. In direction-up from GPS course it should show the map's north, which Phase 3 decides.
 
+**Since the spike ([#370](https://github.com/jasoneplumb/webmap.dev/issues/370)).** Tooltips and zoom-animating popups are counter-rotated; arrow keys pan along the screen axes; fit-bounds, popup auto-pan, the offline-download selection and the search bias use the visible viewport; the spinner and offline panel sit on `<body>`; and the rose shows the map's north while the map is turned. Hillshade lighting still turns with the map, and the on-device gates above have not been run. These add private patches on `Popup._animateZoom`, `Popup._adjustPan`, `Tooltip._setPosition` and the keyboard handler's `_panKeys` / `_setPanDelta`, plus instance overrides of `getBounds` and `getBoundsZoom`.
+
 **Private Leaflet internals added:** `Draggable._updatePosition`, `Marker._setPos`, `Popup._updatePosition` and `Map._controlContainer`. They fall under the same exact-pin policy as the `GridLayer` patches.
 
 ## Consequences

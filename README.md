@@ -39,7 +39,7 @@
 
 - **Live GPS Tracking** - Blue dot with accuracy circle and a heading ring that follows GPS course while moving and the device compass while stopped; three-state locate button (off / active-following / passive)
 - **Turn-by-Turn Navigation** - Tap "Navigate here" on any search result or dropped pin to fetch a route from FOSSGIS Valhalla (driving / cycling / walking) with maneuver pill, ETA, off-route recalculation, and arrival detection
-- **Device-Orientation Compass** - Compass rose that rotates so true north stays up while the device is moved, and feeds the heading ring so a stationary user still sees a direction; enabled by default on mobile from the first-run consent tap (iOS-13+ permission gate handled)
+- **Device-Orientation Compass** - Compass rose that rotates so true north stays up while the device is moved (the map's north in direction up), and feeds the heading ring so a stationary user still sees a direction; enabled by default on mobile from the first-run consent tap (iOS-13+ permission gate handled)
 - **Address Search** - Find places using ESRI ArcGIS geocoding with autocomplete, numbered result markers, and a "Navigate here" action
 - **Reverse Geocoding** - Double-click or long-press to drop a pin and look up the address; bottom geocode bar exposes Copy and Navigate actions
 - **Layer Switching** - Custom popover for base maps (Cycle, Outdoors, Streets, Parks &amp; POIs, Satellite) and independent overlays: client-side hillshade, Cycle blend, Waymarked hiking and cycling routes, CyclOSM bike infrastructure, and GeoJSON files from your own device
