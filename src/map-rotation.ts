@@ -28,7 +28,7 @@ export const BEARING_STEP_DEG = 5;
  *
  * `viewport` is the layout viewport (innerWidth x innerHeight); the square is centred on
  * it, because Leaflet's centre must stay the viewport centre. That alone is not the area
- * to cover: iOS 26 Safari paints the page on below innerHeight, under its floating
+ * to cover: iOS 26 Safari paints the page below innerHeight, under its floating
  * toolbar, and a square sized to the viewport diagonal left the page showing through in
  * the bottom corners near 45° (#372). No CSS or DOM measure reports that strip
  * (innerHeight, clientHeight, visualViewport and a fixed inset-0 box all stop above it;
