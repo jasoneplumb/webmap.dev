@@ -316,7 +316,7 @@ function applyGeometry(map: L.Map): void {
   document.body.classList.toggle('map-rotated', rotationOn);
   if (rotationOn) {
     const { x: w, y: h } = viewportSize();
-    const side = coveringSquareSide(w, h);
+    const side = coveringSquareSide({ x: w, y: h }, { x: window.screen.width, y: window.screen.height });
     el.style.right = 'auto';
     el.style.bottom = 'auto';
     el.style.width = `${side}px`;

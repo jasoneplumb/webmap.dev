@@ -23,11 +23,31 @@ export type MapOrientationMode = 'north-up' | 'direction-up';
 export const BEARING_STEP_DEG = 5;
 
 /**
- * Side of the square container that still covers a `w` x `h` viewport after rotating by
- * any angle about its centre: the viewport diagonal, rounded up to whole pixels.
+ * Side of a square, centred on the viewport, that still covers everything the page can
+ * paint after rotating by any angle about its centre. Rounded up to whole pixels.
+ *
+ * `viewport` is the layout viewport (innerWidth x innerHeight); the square is centred on
+ * it, because Leaflet's centre must stay the viewport centre. That alone is not the area
+ * to cover: iOS 26 Safari paints the page on below innerHeight, under its floating
+ * toolbar, and a square sized to the viewport diagonal left the page showing through in
+ * the bottom corners near 45° (#372). No CSS or DOM measure reports that strip
+ * (innerHeight, clientHeight, visualViewport and a fixed inset-0 box all stop above it;
+ * 100lvh stops short of it), so the bound used is the device `screen`, which the
+ * painted area can never exceed.
+ *
+ * The page extends only right and down from the viewport's top-left corner, so the
+ * square must reach max(viewport, screen) on those sides, measured from the viewport
+ * centre. `screen` is passed as reported. iOS keeps screen.width/height in portrait
+ * terms whatever the orientation, so the sides are matched to the viewport's orientation
+ * here.
  */
-export function coveringSquareSide(w: number, h: number): number {
-  return Math.ceil(Math.hypot(w, h));
+export function coveringSquareSide(viewport: Vec, screen: Vec): number {
+  const long = Math.max(screen.x, screen.y);
+  const short = Math.min(screen.x, screen.y);
+  const landscape = viewport.x > viewport.y;
+  const paintW = Math.max(viewport.x, landscape ? long : short);
+  const paintH = Math.max(viewport.y, landscape ? short : long);
+  return Math.ceil(2 * Math.hypot(paintW - viewport.x / 2, paintH - viewport.y / 2));
 }
 
 /**

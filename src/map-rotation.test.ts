@@ -29,24 +29,48 @@ function containerToScreen(point: Vec, screenCenter: Vec, size: Vec, bearingDeg:
   return { x: turned.x + screenCenter.x, y: turned.y + screenCenter.y };
 }
 
+/** Every corner of the 0..paintW x 0..paintH page, seen from the viewport centre, is inside the square at every bearing. */
+function expectCoversAtEveryBearing(viewport: Vec, paintW: number, paintH: number, side: number): void {
+  const half = side / 2;
+  const cx = viewport.x / 2;
+  const cy = viewport.y / 2;
+  for (let deg = 0; deg < 360; deg += 1) {
+    for (const [px, py] of [[0, 0], [paintW, 0], [0, paintH], [paintW, paintH]] as const) {
+      const local = rotateVec({ x: px - cx, y: py - cy }, -deg);
+      expect(Math.abs(local.x)).toBeLessThanOrEqual(half);
+      expect(Math.abs(local.y)).toBeLessThanOrEqual(half);
+    }
+  }
+}
+
 describe('coveringSquareSide', () => {
-  it('is the viewport diagonal rounded up', () => {
-    expect(coveringSquareSide(300, 400)).toBe(500);
-    expect(coveringSquareSide(390, 844)).toBe(930);
+  it('is the viewport diagonal when the screen is no larger than the viewport', () => {
+    // A full-screen PWA: viewport and screen agree.
+    expect(coveringSquareSide({ x: 300, y: 400 }, { x: 300, y: 400 })).toBe(500);
+    expect(coveringSquareSide({ x: 390, y: 844 }, { x: 390, y: 844 })).toBe(930);
   });
 
-  it('covers every viewport corner at every bearing', () => {
-    const w = 390;
-    const h = 844;
-    const half = coveringSquareSide(w, h) / 2;
-    for (let deg = 0; deg < 360; deg += 5) {
-      for (const corner of [{ x: w / 2, y: h / 2 }, { x: -w / 2, y: h / 2 }]) {
-        // A viewport corner, seen in the container frame, must fall inside the square.
-        const local = rotateVec(corner, -deg);
-        expect(Math.abs(local.x)).toBeLessThanOrEqual(half);
-        expect(Math.abs(local.y)).toBeLessThanOrEqual(half);
-      }
-    }
+  it('reaches the bottom of the screen when the page paints below innerHeight (#372)', () => {
+    // iPhone 17 Pro, Safari: innerHeight 714 on an 874 tall screen. The page paints under
+    // the toolbar to ~812, which a 714 diagonal (820) leaves uncovered near 45 degrees.
+    const viewport = { x: 402, y: 714 };
+    const side = coveringSquareSide(viewport, { x: 402, y: 874 });
+    expect(side).toBeGreaterThan(Math.hypot(402, 714));
+    expectCoversAtEveryBearing(viewport, 402, 812, side);
+    expectCoversAtEveryBearing(viewport, 402, 874, side);
+  });
+
+  it('matches portrait-reported screen sides to a landscape viewport', () => {
+    // iOS reports screen.width/height in portrait terms in either orientation.
+    const viewport = { x: 874, y: 340 };
+    const side = coveringSquareSide(viewport, { x: 402, y: 874 });
+    expectCoversAtEveryBearing(viewport, 874, 402, side);
+    // Not the 874 x 874 bound a portrait reading would give.
+    expect(side).toBe(Math.ceil(2 * Math.hypot(437, 402 - 170)));
+  });
+
+  it('never shrinks below the viewport diagonal', () => {
+    expect(coveringSquareSide({ x: 1400, y: 900 }, { x: 1280, y: 800 })).toBe(Math.ceil(Math.hypot(1400, 900)));
   });
 });
 
