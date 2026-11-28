@@ -457,7 +457,9 @@ function patchViewportQueries(map: L.Map): void {
   };
 
   // Geographic bounds of what is on screen: the box around the turned viewport. The address
-  // search biases its results with this.
+  // search biases its results with this. The override applies to EVERY caller, libraries
+  // included: while turned, do not read getBounds() as the extent of the container. For that,
+  // convert the corners of getSize() with containerPointToLatLng.
   const stockGetBounds = map.getBounds.bind(map);
   map.getBounds = (): L.LatLngBounds => {
     if (!rotationOn) return stockGetBounds();
