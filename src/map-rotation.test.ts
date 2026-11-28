@@ -65,8 +65,9 @@ describe('coveringSquareSide', () => {
     const viewport = { x: 874, y: 340 };
     const side = coveringSquareSide(viewport, { x: 402, y: 874 });
     expectCoversAtEveryBearing(viewport, 874, 402, side);
-    // Not the 874 x 874 bound a portrait reading would give.
-    expect(side).toBe(Math.ceil(2 * Math.hypot(437, 402 - 170)));
+    // Painted area 874 x 402, centre (437, 170): the farthest corner is (874, 402), 494.8 px
+    // away, so the side is 990. Reading the screen as portrait (874 tall) would give 1657.
+    expect(side).toBe(990);
   });
 
   it('never shrinks below the viewport diagonal', () => {
