@@ -153,6 +153,7 @@ If gate 1 fails and cannot be fixed, the mechanism is rejected: try the runner-u
 **Costs.**
 
 - While rotated, the map fetches and paints about 2.6× the tile area on a portrait phone.
+- *Amended by #372:* the square now covers the device screen as well as the viewport. iOS 26 Safari paints the page under its floating toolbar, below `innerHeight`, and the viewport-diagonal square left blank corners there near 45°. In Safari on an iPhone 17 Pro (402×714 viewport, 874 px screen) the side grows from 820 to 1110 px, about 4.3× the viewport's tile area. A full-screen PWA, where the viewport is the screen, is unchanged.
 - Four more Leaflet private methods are patched.
 - The Leaflet controls move out of `#map` into a sibling layer. That is a DOM-structure change: any CSS that scopes controls under `#map` or under the map container's state classes (`leaflet-touch`, zoom classes) has to follow them.
 - Phase 3 also updates `docs/features.md`, `docs/architecture.md` and `CLAUDE.md`, which say the map never rotates. Until Phase 3 ships, those statements stay true.
