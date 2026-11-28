@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   BEARING_STEP_DEG,
+  alwaysVisibleSquareSide,
   correctDragOffset,
   coveringSquareSide,
   effectiveOrientationMode,
+  isOnScreen,
   nextMapBearing,
+  panIntoView,
   parseOrientationMode,
   pivotPanOffset,
+  roseAngleDeg,
   rotateVec,
   screenToContainer,
+  turnedFitPadding,
+  viewportCorners,
   type Vec,
 } from './map-rotation';
 
@@ -164,5 +170,111 @@ describe('pivotPanOffset', () => {
     // panBy(o) moves a container point from p to p - o.
     const after = containerToScreen({ x: pivot.x - o.x, y: pivot.y - o.y }, center, size, -65);
     expectVec(after, before.x, before.y);
+  });
+});
+
+describe('isOnScreen', () => {
+  const viewport = { x: 390, y: 844 };
+
+  it('judges a point by where the turned map puts it on screen', () => {
+    // 300 px up the container: on the tall screen at 0, off the narrow side at 90.
+    expect(isOnScreen({ x: 0, y: -300 }, viewport, 0)).toBe(true);
+    expect(isOnScreen({ x: 0, y: -300 }, viewport, 90)).toBe(false);
+    expect(isOnScreen({ x: -300, y: 0 }, viewport, 90)).toBe(true);
+  });
+});
+
+describe('viewportCorners', () => {
+  it('returns corners that turn back onto the screen corners', () => {
+    for (const corner of viewportCorners({ x: 400, y: 800 }, 33)) {
+      const onScreen = rotateVec(corner, 33);
+      expect(Math.abs(onScreen.x)).toBeCloseTo(200, 6);
+      expect(Math.abs(onScreen.y)).toBeCloseTo(400, 6);
+    }
+  });
+});
+
+describe('alwaysVisibleSquareSide', () => {
+  it('keeps every corner the margin inside the screen at every bearing', () => {
+    const viewport = { x: 390, y: 844 };
+    const half = alwaysVisibleSquareSide(viewport, 24) / 2;
+    const inner = { x: viewport.x - 48 + 1e-9, y: viewport.y - 48 + 1e-9 };
+    for (let deg = 0; deg < 360; deg += 5) {
+      expect(isOnScreen({ x: half, y: half }, inner, deg)).toBe(true);
+    }
+  });
+
+  it('is empty when the margins take the whole screen', () => {
+    expect(alwaysVisibleSquareSide({ x: 40, y: 800 }, 24)).toBe(0);
+  });
+});
+
+describe('turnedFitPadding', () => {
+  const container = { x: 930, y: 930 };
+  const viewport = { x: 390, y: 844 };
+  const padding = { x: 100, y: 100 };
+
+  /** The box's on-screen extent at the scale Leaflet would derive from the padding. */
+  function fitted(box: Vec, bearing: number): Vec {
+    const pad = turnedFitPadding(box, container, viewport, padding, bearing);
+    const scale = Math.min((container.x - pad.x) / box.x, (container.y - pad.y) / box.y);
+    const r = (bearing * Math.PI) / 180;
+    const c = Math.abs(Math.cos(r));
+    const s = Math.abs(Math.sin(r));
+    return { x: (box.x * c + box.y * s) * scale, y: (box.x * s + box.y * c) * scale };
+  }
+
+  it('fills the padded viewport on one axis and stays inside it on the other', () => {
+    for (const bearing of [0, 30, 45, 90, 135, 180, -60]) {
+      for (const box of [{ x: 500, y: 100 }, { x: 100, y: 500 }]) {
+        const size = fitted(box, bearing);
+        const used = Math.max(size.x / (viewport.x - 100), size.y / (viewport.y - 100));
+        expect(used).toBeCloseTo(1, 6);
+      }
+    }
+  });
+
+  it('solves for a box with no height at a quarter turn', () => {
+    const pad = turnedFitPadding({ x: 100, y: 0 }, container, viewport, padding, 0);
+    expect((container.x - pad.x) / 100).toBeCloseTo(2.9, 6);
+    // Leaflet divides what is left by 0 and ignores the infinite scale; 0 / 0 would not be.
+    expect(container.y - pad.y).toBeGreaterThan(0);
+  });
+
+  it('leaves the padding alone for a point or when the padding leaves no room', () => {
+    expect(turnedFitPadding({ x: 0, y: 0 }, container, viewport, padding, 45)).toBe(padding);
+    const huge = { x: 1000, y: 1000 };
+    expect(turnedFitPadding({ x: 10, y: 10 }, container, viewport, huge, 45)).toBe(huge);
+  });
+});
+
+describe('panIntoView', () => {
+  const viewport = { x: 400, y: 800 };
+  const pad = { x: 5, y: 5 };
+  const size = { x: 100, y: 50 };
+
+  it('does not pan for a box already inside', () => {
+    expectVec(panIntoView({ x: 50, y: 50 }, size, viewport, pad, pad), 0, 0);
+  });
+
+  it('pans just far enough from each edge', () => {
+    expectVec(panIntoView({ x: -20, y: -10 }, size, viewport, pad, pad), -25, -15);
+    expectVec(panIntoView({ x: 350, y: 790 }, size, viewport, pad, pad), 55, 45);
+  });
+
+  it('favours the left and top edges when the box cannot fit', () => {
+    expectVec(panIntoView({ x: -10, y: 10 }, { x: 500, y: 50 }, viewport, pad, pad), -15, 0);
+  });
+});
+
+describe('roseAngleDeg', () => {
+  it('shows the map\'s north while the map is turned, whatever the device faces', () => {
+    expect(roseAngleDeg(-90, 10)).toBe(-90);
+    expect(roseAngleDeg(0, 120)).toBe(0);
+  });
+
+  it('shows north relative to the device while the map is not turned', () => {
+    expect(roseAngleDeg(null, 120)).toBe(-120);
+    expect(roseAngleDeg(null, null)).toBeNull();
   });
 });

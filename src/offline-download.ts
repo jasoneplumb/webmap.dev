@@ -16,6 +16,7 @@ import L from 'leaflet';
 import { setupCollapsibleLabel } from './controls';
 import { showConfirmDialog } from './dialog';
 import { escapeHtml } from './html';
+import { turnedSelectionBounds } from './map-orientation';
 import { REGION_TILE_CACHE_NAME } from './sw-constants';
 import {
   PARTIAL_SUFFIX,
@@ -331,6 +332,16 @@ function createSelectionRect(
   return { rectangle: rect, handles, cleanup };
 }
 
+/** `bounds` shrunk by `fraction` of its height and width on every side. */
+function insetBounds(bounds: L.LatLngBounds, fraction: number): L.LatLngBounds {
+  const latPad = (bounds.getNorth() - bounds.getSouth()) * fraction;
+  const lngPad = (bounds.getEast() - bounds.getWest()) * fraction;
+  return L.latLngBounds(
+    L.latLng(bounds.getSouth() + latPad, bounds.getWest() + lngPad),
+    L.latLng(bounds.getNorth() - latPad, bounds.getEast() - lngPad),
+  );
+}
+
 // ── UI Panel ─────────────────────────────────────────────────────────────────
 
 type DownloadState = 'selecting' | 'downloading' | 'done';
@@ -616,14 +627,9 @@ function buildPanel(
     }
   });
 
-  // Set up selection rectangle (inset from current viewport)
-  const mapBounds = map.getBounds();
-  const latPad = (mapBounds.getNorth() - mapBounds.getSouth()) * 0.15;
-  const lngPad = (mapBounds.getEast() - mapBounds.getWest()) * 0.15;
-  const selBounds = L.latLngBounds(
-    L.latLng(mapBounds.getSouth() + latPad, mapBounds.getWest() + lngPad),
-    L.latLng(mapBounds.getNorth() - latPad, mapBounds.getEast() - lngPad),
-  );
+  // Set up the selection rectangle. A turned map gets an area that is on screen at any
+  // bearing, so its corner handles stay reachable while the map keeps turning.
+  const selBounds = turnedSelectionBounds(map) ?? insetBounds(map.getBounds(), 0.15);
   _selectedBounds = selBounds;
 
   _selection = createSelectionRect(map, selBounds, (newBounds) => {

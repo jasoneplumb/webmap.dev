@@ -107,3 +107,100 @@ export function pivotPanOffset(pivotFromCenter: Vec, fromDeg: number, toDeg: num
   const after = rotateVec(pivotFromCenter, fromDeg - toDeg);
   return { x: pivotFromCenter.x - after.x, y: pivotFromCenter.y - after.y };
 }
+
+/**
+ * Whether a point is within the visible viewport. `fromCenter` is its offset from the
+ * container centre (which is also the viewport centre) in the container frame.
+ */
+export function isOnScreen(fromCenter: Vec, viewport: Vec, bearingDeg: number): boolean {
+  const s = rotateVec(fromCenter, bearingDeg);
+  return Math.abs(s.x) <= viewport.x / 2 && Math.abs(s.y) <= viewport.y / 2;
+}
+
+/**
+ * The four corners of the viewport as offsets from the container centre, in the container
+ * frame. Their bounding box is what is geographically visible while the map is turned.
+ */
+export function viewportCorners(viewport: Vec, bearingDeg: number): Vec[] {
+  const x = viewport.x / 2;
+  const y = viewport.y / 2;
+  return [{ x: -x, y: -y }, { x, y: -y }, { x, y }, { x: -x, y }]
+    .map((corner) => rotateVec(corner, -bearingDeg));
+}
+
+/**
+ * Side of the largest centred square whose corners stay at least `margin` inside the screen
+ * at every bearing: its diagonal is the viewport's shorter side less the margin on both ends.
+ */
+export function alwaysVisibleSquareSide(viewport: Vec, margin: number): number {
+  return Math.max(0, Math.min(viewport.x, viewport.y) - 2 * margin) / Math.SQRT2;
+}
+
+/**
+ * Padding to hand Leaflet's getBoundsZoom so that it fits a box into the turned viewport.
+ *
+ * Leaflet picks the zoom at which `box` (container frame, pixels) fits inside
+ * `container - padding`. What has to fit is the box as it appears on screen, turned by the
+ * bearing, inside `viewport - padding`. Returning `container - box * scale` for the scale
+ * that satisfies the second makes Leaflet's own arithmetic arrive at that scale, leaving
+ * its zoom snapping and clamping in charge. A box with no extent, or padding that leaves no
+ * room, has no scale to solve for; the padding is returned unchanged.
+ */
+export function turnedFitPadding(
+  box: Vec,
+  container: Vec,
+  viewport: Vec,
+  padding: Vec,
+  bearingDeg: number,
+): Vec {
+  const r = (bearingDeg * Math.PI) / 180;
+  const c = Math.abs(Math.cos(r));
+  const s = Math.abs(Math.sin(r));
+  const scale = Math.min(
+    (viewport.x - padding.x) / (box.x * c + box.y * s),
+    (viewport.y - padding.y) / (box.x * s + box.y * c),
+  );
+  if (!Number.isFinite(scale) || scale <= 0) return padding;
+  // A zero-width side must leave Leaflet some room, or it divides 0 by 0.
+  return {
+    x: box.x > 0 ? container.x - box.x * scale : 0,
+    y: box.y > 0 ? container.y - box.y * scale : 0,
+  };
+}
+
+/**
+ * Screen-space pan that brings a box inside the viewport with the given margins — the rule
+ * Leaflet's popup auto-pan applies, so the left and top edges win when the box is too big.
+ * `topLeft` is in viewport pixels; the result is a panBy offset in the same frame.
+ */
+export function panIntoView(
+  topLeft: Vec,
+  size: Vec,
+  viewport: Vec,
+  paddingTopLeft: Vec,
+  paddingBottomRight: Vec,
+): Vec {
+  const axis = (start: number, length: number, room: number, before: number, after: number): number => {
+    let d = 0;
+    if (start + length + after > room) d = start + length - room + after;
+    if (start - d - before < 0) d = start - before;
+    return d;
+  };
+  return {
+    x: axis(topLeft.x, size.x, viewport.x, paddingTopLeft.x, paddingBottomRight.x),
+    y: axis(topLeft.y, size.y, viewport.y, paddingTopLeft.y, paddingBottomRight.y),
+  };
+}
+
+/**
+ * Angle to draw the compass rose at. While the map is turned the rose shows the MAP's north,
+ * which is at the map's bearing on screen; otherwise it shows where north is relative to the
+ * device. Null when there is nothing to show yet.
+ */
+export function roseAngleDeg(
+  turnedMapBearingDeg: number | null,
+  compassHeadingDeg: number | null,
+): number | null {
+  if (turnedMapBearingDeg !== null) return turnedMapBearingDeg;
+  return compassHeadingDeg === null ? null : -compassHeadingDeg;
+}

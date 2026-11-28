@@ -18,17 +18,26 @@ import L from 'leaflet';
 import type { AppState } from './types';
 import {
   BEARING_STEP_DEG,
+  alwaysVisibleSquareSide,
   correctDragOffset,
   coveringSquareSide,
   effectiveOrientationMode,
+  isOnScreen,
   nextMapBearing,
+  panIntoView,
   parseOrientationMode,
   pivotPanOffset,
+  rotateVec,
   screenToContainer,
+  turnedFitPadding,
+  viewportCorners,
   type MapOrientationMode,
+  type Vec,
 } from './map-rotation';
 
 const MODE_STORAGE_KEY = 'webmap-orientation-mode';
+/** Clearance from the screen edge for a preselected region's corner drag handles. */
+const SELECTION_MARGIN_PX = 24;
 
 /**
  * Markers that draw a bearing in map space and must turn WITH the map, not stay upright.
@@ -49,6 +58,7 @@ let rotationOn = false;
  */
 let hasRotated = false;
 let mapRef: L.Map | null = null;
+const bearingListeners = new Set<() => void>();
 
 interface DraggableInternals {
   _startPos: L.Point;
@@ -65,15 +75,44 @@ interface MarkerInternals {
 }
 
 interface PopupInternals {
+  _map: L.Map;
   _container?: HTMLElement;
-  _containerLeft?: number;
-  _containerBottom?: number;
+  _containerWidth: number;
+  _containerLeft: number;
+  _containerBottom: number;
+  _autopanning?: boolean;
+  options: L.PopupOptions;
+  _getAnchor(): L.PointExpression;
   _updatePosition(): void;
+  _animateZoom(e: unknown): void;
+  _adjustPan(): void;
+}
+
+interface TooltipInternals {
+  _map: L.Map;
+  _container?: HTMLElement;
+  options: L.TooltipOptions;
+  _setPosition(pos: L.Point): void;
 }
 
 interface MapInternals {
   _controlContainer?: HTMLElement;
-  _popup?: L.Popup | null;
+  _panAnim?: { stop(): void };
+}
+
+interface KeyboardInternals {
+  _panKeys?: Record<string, [number, number]>;
+  _setPanDelta(delta: number): void;
+}
+
+/** The visible viewport, which is what the container stops matching while the map is turned. */
+function viewportSize(): Vec {
+  return { x: window.innerWidth, y: window.innerHeight };
+}
+
+/** Middle of the container, which stays the middle of the screen while the map is turned. */
+function containerCenter(map: L.Map): L.Point {
+  return map.getSize().divideBy(2);
 }
 
 /** The orientation the user last chose. Missing, unreadable or unknown values are north-up. */
@@ -99,15 +138,20 @@ export function toggleOrientationMode(state: AppState): MapOrientationMode {
   return state.orientationMode;
 }
 
-/** Append a counter-rotation about the element's own anchor to the transform Leaflet wrote. */
+/**
+ * Set the counter-rotation about the element's own anchor on the transform Leaflet wrote,
+ * replacing any earlier one, so that repeating it never accumulates.
+ */
 function counterRotate(el: HTMLElement | null | undefined, originX: number, originY: number): void {
   if (!el || !hasRotated) return;
+  const placed = el.style.transform.replace(/ ?rotate\([^)]*\)/, '');
   if (bearingDeg === 0) {
     el.style.transformOrigin = '';
+    el.style.transform = placed;
     return;
   }
   el.style.transformOrigin = `${originX}px ${originY}px`;
-  el.style.transform += ` rotate(${-bearingDeg}deg)`;
+  el.style.transform = `${placed} rotate(${-bearingDeg}deg)`;
 }
 
 function marginOrigin(el: HTMLElement): [number, number] {
@@ -116,12 +160,71 @@ function marginOrigin(el: HTMLElement): [number, number] {
   return [-parseFloat(el.style.marginLeft || '0'), -parseFloat(el.style.marginTop || '0')];
 }
 
+/** Keep a marker's icon and shadow upright, unless it draws a map-space bearing. */
+function uprightMarker(marker: MarkerInternals): void {
+  const classes = (marker.options.icon?.options.className ?? '').split(/\s+/);
+  if (ROTATES_WITH_MAP.some((c) => classes.includes(c))) return;
+  if (marker._icon) counterRotate(marker._icon, ...marginOrigin(marker._icon));
+  if (marker._shadow) counterRotate(marker._shadow, ...marginOrigin(marker._shadow));
+}
+
+/** Keep a popup upright, turned about the point it is attached to. */
+function uprightPopup(popup: PopupInternals): void {
+  const el = popup._container;
+  if (!el) return;
+  // Leaflet translates the popup to the attached point plus the source's popup anchor. The
+  // anchor is a screen-space offset (a pin's popup sits above the pin), so the turn is about
+  // the attached point itself; offsetLeft/Top are where layout puts the box before that
+  // translation, including the stylesheet's margins.
+  const anchor = L.point(popup._getAnchor());
+  counterRotate(el, -anchor.x - el.offsetLeft, -anchor.y - el.offsetTop);
+}
+
 /**
- * Prototype patches. MUST run before any marker, popup or draggable exists.
+ * Popup auto-pan against the viewport. Leaflet's own compares the popup with the container,
+ * which while turned is a larger square in a rotated frame; the popup is upright on screen,
+ * so the comparison is made there and the pan turned back.
+ */
+function turnedAdjustPan(popup: PopupInternals): void {
+  const el = popup._container;
+  if (!popup.options.autoPan || !el) return;
+  const map = popup._map;
+  (map as unknown as MapInternals)._panAnim?.stop();
+  // keepInView re-runs this on the moveend of its own pan; that pass must do nothing.
+  if (popup._autopanning) {
+    popup._autopanning = false;
+    return;
+  }
+  const marginBottom = parseInt(L.DomUtil.getStyle(el, 'marginBottom') ?? '', 10) || 0;
+  const height = el.offsetHeight + marginBottom;
+  const popupAnchor = L.point(popup._getAnchor());
+  const attached = map.layerPointToContainerPoint(L.DomUtil.getPosition(el).subtract(popupAnchor));
+  const fromCenter = rotateVec(attached.subtract(containerCenter(map)), bearingDeg);
+  const viewport = viewportSize();
+  const fallback = L.point(popup.options.autoPanPadding ?? [5, 5]);
+  const pan = panIntoView(
+    {
+      x: viewport.x / 2 + fromCenter.x + popupAnchor.x + popup._containerLeft,
+      y: viewport.y / 2 + fromCenter.y + popupAnchor.y - height - popup._containerBottom,
+    },
+    { x: popup._containerWidth, y: height },
+    viewport,
+    L.point(popup.options.autoPanPaddingTopLeft ?? fallback),
+    L.point(popup.options.autoPanPaddingBottomRight ?? fallback),
+  );
+  if (pan.x === 0 && pan.y === 0) return;
+  if (popup.options.keepInView) popup._autopanning = true;
+  const turned = rotateVec(pan, -bearingDeg);
+  map.fire('autopanstart').panBy([turned.x, turned.y]);
+}
+
+/**
+ * Prototype patches. MUST run before any marker, popup, tooltip or draggable exists.
  *
  * These reach into Leaflet private methods (Draggable._updatePosition, Marker._setPos,
- * Popup._updatePosition), under the same exact-version pin as the GridLayer patches in
- * map.ts. Each one defers to the original and adds nothing while the bearing is 0.
+ * Popup._updatePosition / _animateZoom / _adjustPan, Tooltip._setPosition), under the same
+ * exact-version pin as the GridLayer patches in map.ts. Each one defers to the original and
+ * adds nothing while the map is not turned.
  */
 export function installRotationPatches(): void {
   const dragProto = L.Draggable.prototype as unknown as DraggableInternals;
@@ -139,20 +242,50 @@ export function installRotationPatches(): void {
   const origSetPos = markerProto._setPos;
   markerProto._setPos = function (this: MarkerInternals, pos: L.Point): void {
     origSetPos.call(this, pos);
-    const classes = (this.options.icon?.options.className ?? '').split(/\s+/);
-    if (ROTATES_WITH_MAP.some((c) => classes.includes(c))) return;
-    if (this._icon) counterRotate(this._icon, ...marginOrigin(this._icon));
-    if (this._shadow) counterRotate(this._shadow, ...marginOrigin(this._shadow));
+    uprightMarker(this);
   };
+  // Dragging a marker writes its transform directly, bypassing _setPos. 'drag' fires after
+  // both the icon and the shadow have been written.
+  L.Marker.addInitHook(function (this: L.Marker): void {
+    this.on('drag', () => uprightMarker(this as unknown as MarkerInternals));
+  });
 
   const popupProto = L.Popup.prototype as unknown as PopupInternals;
   const origPopupUpdate = popupProto._updatePosition;
   popupProto._updatePosition = function (this: PopupInternals): void {
     origPopupUpdate.call(this);
+    uprightPopup(this);
+  };
+  // The zoom animation positions popups through its own method, which overwrites the
+  // transform.
+  const origPopupZoom = popupProto._animateZoom;
+  popupProto._animateZoom = function (this: PopupInternals, e: unknown): void {
+    origPopupZoom.call(this, e);
+    uprightPopup(this);
+  };
+  const origAdjustPan = popupProto._adjustPan;
+  popupProto._adjustPan = function (this: PopupInternals): void {
+    if (rotationOn) turnedAdjustPan(this);
+    else origAdjustPan.call(this);
+  };
+
+  // Every tooltip placement, including the zoom animation's, goes through _setPosition.
+  const tooltipProto = L.Tooltip.prototype as unknown as TooltipInternals;
+  const origTooltipPos = tooltipProto._setPosition;
+  tooltipProto._setPosition = function (this: TooltipInternals, pos: L.Point): void {
+    const direction = this.options.direction;
+    if (bearingDeg !== 0 && direction === 'auto') {
+      // 'auto' opens toward the middle of the map: judge left and right as seen on screen.
+      const fromCenter = this._map.layerPointToContainerPoint(pos)
+        .subtract(containerCenter(this._map));
+      this.options.direction = rotateVec(fromCenter, bearingDeg).x < 0 ? 'right' : 'left';
+    }
+    origTooltipPos.call(this, pos);
+    this.options.direction = direction;
     const el = this._container;
     if (!el) return;
-    // The popup's tip sits at (-left, height + bottom) in its own box; turn it about there.
-    counterRotate(el, -(this._containerLeft ?? 0), el.offsetHeight + (this._containerBottom ?? 0));
+    const topLeft = L.DomUtil.getPosition(el);
+    counterRotate(el, pos.x - topLeft.x - el.offsetLeft, pos.y - topLeft.y - el.offsetTop);
   };
 }
 
@@ -182,8 +315,7 @@ function applyGeometry(map: L.Map): void {
   const el = map.getContainer();
   document.body.classList.toggle('map-rotated', rotationOn);
   if (rotationOn) {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const { x: w, y: h } = viewportSize();
     const side = coveringSquareSide(w, h);
     el.style.right = 'auto';
     el.style.bottom = 'auto';
@@ -213,10 +345,27 @@ function applyGeometry(map: L.Map): void {
  */
 function refreshUpright(map: L.Map): void {
   map.eachLayer((layer) => {
-    // Marker.update() re-runs _setPos; @types/leaflet omits it.
-    if (layer instanceof L.Marker) (layer as unknown as { update(): void }).update();
+    if (layer instanceof L.Marker) {
+      // Marker.update() re-runs _setPos; @types/leaflet omits it.
+      (layer as unknown as { update(): void }).update();
+    } else if (layer instanceof L.Popup || layer instanceof L.Tooltip) {
+      // Position only: update() would also rewrite the content, dropping focus from a field
+      // inside it, and auto-pan the map on every bearing step.
+      (layer as unknown as { _updatePosition(): void })._updatePosition();
+    }
   });
-  (map as unknown as MapInternals)._popup?.update();
+}
+
+/** Point the arrow keys' pan offsets along the screen's axes rather than the container's. */
+function syncKeyboardPan(map: L.Map): void {
+  const keyboard = (map as unknown as { keyboard?: KeyboardInternals }).keyboard;
+  if (!keyboard) return;
+  keyboard._setPanDelta(map.options.keyboardPanDelta ?? 80);
+  if (bearingDeg === 0 || !keyboard._panKeys) return;
+  for (const [code, [x, y]] of Object.entries(keyboard._panKeys)) {
+    const turned = rotateVec({ x, y }, -bearingDeg);
+    keyboard._panKeys[code] = [turned.x, turned.y];
+  }
 }
 
 /**
@@ -224,7 +373,9 @@ function refreshUpright(map: L.Map): void {
  *
  * The container turns about the viewport centre, so a pivot away from the centre would
  * swing round it; the map is panned by the difference so the turn reads as being about the
- * pivot instead. Geometry is only touched when rotation switches on or off — a bearing step
+ * pivot instead. A pivot that is off screen is ignored: turning about a point the user cannot
+ * see would swing the viewed area round it, so the map turns about the screen centre.
+ * Geometry is only touched when rotation switches on or off — a bearing step
  * is one transform write, not a resize and a tile reload.
  */
 function setRotation(map: L.Map, on: boolean, deg: number, pivot: L.LatLng | null): void {
@@ -233,9 +384,10 @@ function setRotation(map: L.Map, on: boolean, deg: number, pivot: L.LatLng | nul
 
   let pan: { x: number; y: number } | null = null;
   if (pivot !== null) {
-    const p = map.latLngToContainerPoint(pivot);
-    const size = map.getSize();
-    pan = pivotPanOffset({ x: p.x - size.x / 2, y: p.y - size.y / 2 }, bearingDeg, next);
+    const fromCenter = map.latLngToContainerPoint(pivot).subtract(containerCenter(map));
+    if (isOnScreen(fromCenter, viewportSize(), bearingDeg)) {
+      pan = pivotPanOffset(fromCenter, bearingDeg, next);
+    }
   }
 
   const geometryChanged = on !== rotationOn;
@@ -251,7 +403,70 @@ function setRotation(map: L.Map, on: boolean, deg: number, pivot: L.LatLng | nul
   if (pan !== null && (Math.abs(pan.x) > 0.5 || Math.abs(pan.y) > 0.5)) {
     map.panBy([pan.x, pan.y], { animate: false });
   }
+  syncKeyboardPan(map);
   refreshUpright(map);
+  bearingListeners.forEach((listener) => listener());
+}
+
+/** Bearing the map is turned to, or null while it is not turned. */
+export function turnedMapBearing(): number | null {
+  return rotationOn ? bearingDeg : null;
+}
+
+/** Call `listener` after every change to turnedMapBearing(). Returns the unsubscribe. */
+export function onMapBearingChange(listener: () => void): () => void {
+  bearingListeners.add(listener);
+  return () => { bearingListeners.delete(listener); };
+}
+
+/**
+ * A north-aligned area around the screen centre that stays wholly visible at any bearing,
+ * for preselecting a region on a turned map. Null while the map is not turned.
+ */
+export function turnedSelectionBounds(map: L.Map): L.LatLngBounds | null {
+  if (!rotationOn) return null;
+  const half = alwaysVisibleSquareSide(viewportSize(), SELECTION_MARGIN_PX) / 2;
+  const center = containerCenter(map);
+  return L.latLngBounds(
+    map.containerPointToLatLng(center.subtract([half, half])),
+    map.containerPointToLatLng(center.add([half, half])),
+  );
+}
+
+/**
+ * Make the map's two public "what fits / what shows" methods answer for the screen while the
+ * map is turned, rather than for the oversized square. getSize() is deliberately left alone:
+ * Leaflet's renderer, tiles and projections need the real container size.
+ */
+function patchViewportQueries(map: L.Map): void {
+  // fitBounds and flyToBounds both pick their zoom here. Their asymmetric-padding centre
+  // offset is applied in the container frame; every caller in this app pads symmetrically.
+  const stockGetBoundsZoom = map.getBoundsZoom.bind(map);
+  map.getBoundsZoom = (bounds: L.LatLngBoundsExpression, inside?: boolean, padding?: L.Point): number => {
+    if (!rotationOn || inside) return stockGetBoundsZoom(bounds, inside, padding);
+    const target = L.latLngBounds(bounds as L.LatLngBoundsLiteral);
+    const zoom = map.getZoom() || 0;
+    const box = L.bounds(
+      map.project(target.getSouthEast(), zoom),
+      map.project(target.getNorthWest(), zoom),
+    ).getSize();
+    const turned = turnedFitPadding(
+      box, map.getSize(), viewportSize(), L.point(padding ?? [0, 0]), bearingDeg,
+    );
+    return stockGetBoundsZoom(target, false, L.point(turned.x, turned.y));
+  };
+
+  // Geographic bounds of what is on screen: the box around the turned viewport. The address
+  // search biases its results with this.
+  const stockGetBounds = map.getBounds.bind(map);
+  map.getBounds = (): L.LatLngBounds => {
+    if (!rotationOn) return stockGetBounds();
+    const center = containerCenter(map);
+    return L.latLngBounds(
+      viewportCorners(viewportSize(), bearingDeg)
+        .map((corner) => map.containerPointToLatLng(center.add([corner.x, corner.y]))),
+    );
+  };
 }
 
 /**
@@ -271,6 +486,7 @@ export function clientToContainerPoint(map: L.Map, clientX: number, clientY: num
 export function attachMapOrientation(map: L.Map): void {
   mapRef = map;
   const container = map.getContainer();
+  patchViewportQueries(map);
 
   // Every Leaflet input path that needs a container point — map clicks and contextmenu
   // (pin drop), canvas hit-testing, pinch, wheel, box zoom — goes through this method.
