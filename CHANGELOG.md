@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.55.1 (2026-11-28)
+
+Direction up is fixed: the screen corners are filled at every angle, and labels, popups, panning and fit-to-results behave while the map is turned.
+
+### Fixed
+
+- **No blank corners when the map is turned near 45° on iPhone.** iOS Safari draws the page below the height it reports, under its floating toolbar, and the turned map was sized only to that reported height, so the bottom corners showed blank page near 45°. The turned map now covers the whole device screen. In Safari this draws more tiles while turned: about 4.3× the screen area on an iPhone 17 Pro, up from about 2.3×. A home-screen install, which already fills the screen, is unchanged. Reproduced and checked in the iOS Simulator, not yet on a device (#372, #375)
+- **Labels, popups, keys and fit-to-results behave while the map is turned.** Hover labels and popups stay upright, including during zoom and while a pin is dragged. Arrow keys pan the way they point on screen. Fit-to-results, the address-search bias and popup auto-pan use the visible screen rather than the oversized map. The offline-download region starts as a square that stays on screen at every angle. While turned, the compass rose shows the map's north, and a step with your position off screen turns about the screen centre. Not yet checked on a device (#370, #374, follow-up #373)
+
 ## v0.55.0 (2026-11-15)
 
 The map can now turn to face the way you are going, and the changelog is a proper dialog you can read with the phone upright.
