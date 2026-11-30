@@ -216,7 +216,7 @@ docs/
 2. Create a feature branch: `git checkout -b feature/111-new-feature`
 3. Add TypeScript types to `src/types.ts` if adding state
 4. Implement the feature in the appropriate module (or new module)
-5. Run quality gate: `npm run type-check && npm run lint && npm run build`
+5. Run quality gate: `npm run gate`
 6. Commit with clear message: `git commit -m "Add new feature"`
 7. Update CHANGELOG.md
 8. Create a PR referencing the issue
@@ -228,14 +228,14 @@ docs/
 3. Write a failing test case (if applicable) or clear steps to reproduce
 4. Fix the bug
 5. Verify the fix doesn't break other features
-6. Run quality gate
+6. Run quality gate: `npm run gate`
 7. Commit: `git commit -m "Fix bug description"`
 8. Create a PR
 
 ### Refactoring
 
 - Keep refactors focused; do not mix refactoring with feature additions
-- Run quality gate after each small refactor
+- Run quality gate (`npm run gate`) after each small refactor
 - Write a clear PR description explaining *why* the refactor improves the codebase
 - Add the `refactoring` label to your PR
 
