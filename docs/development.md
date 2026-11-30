@@ -40,6 +40,7 @@ npm run type-check   # TypeScript compiler in check-only mode
 npm run lint         # ESLint
 npm test             # Run unit tests (vitest)
 npm run size         # size-limit check (main JS chunk, 150 kB gzipped budget)
+npm run gate         # Pre-PR quality gate: type-check, lint, test, build, size
 npm run og           # Regenerate the social-preview OG image (uses sharp)
 npm run icons        # Regenerate the maskable PWA icons
 npm run screenshots  # Regenerate the README preview screenshots (see below)
@@ -105,7 +106,7 @@ Framing depends on the DEV-only `window.__webmapMap` handle set in `main.ts`
 3. **Quality gate before committing:**
 
    ```bash
-   npm run type-check && npm run lint && npm test && npm run build
+   npm run gate
    ```
 
 4. **Production preview:**
@@ -298,7 +299,7 @@ Key classes: `.blue-dot`, `.blue-dot--has-heading`, `.blue-dot--heading-facing`,
 
 4. **Style** the button in `style.css`.
 
-5. **Test:** `npm run type-check && npm run lint && npm test`.
+5. **Test:** `npm run gate`.
 
 ## TypeScript Conventions
 
@@ -351,10 +352,10 @@ npx vitest          # watch mode
 Always run the full gate:
 
 ```bash
-npm run type-check && npm run lint && npm test && npm run build
+npm run gate
 ```
 
-All four must pass. CI runs `npm test`; the other three are local-only checks that catch issues before push.
+It runs `type-check`, `lint`, `test`, `build`, then `size`, stopping at the first failure. `size` runs last so it measures the build that just finished, never a stale `dist/`. All five must pass. CI runs `npm test`; the rest are local-only checks that catch issues before push.
 
 ## Performance Tips
 

@@ -338,8 +338,7 @@ The other base maps (CyclOSM, OpenTopo, Humanitarian) and the Esri hillshade ove
 
 Before releasing (`/release` tags a version, and the tag push deploys):
 
-- [ ] Local quality gate passes: `npm run type-check && npm run lint && npm test && npm run build`
-- [ ] Bundle size within budget: `npm run size` (150 kB gzipped ceiling on the main JS chunk)
+- [ ] Local quality gate passes: `npm run gate` (type-check, lint, test, build, and the 150 kB gzipped bundle-size budget on the main JS chunk)
 - [ ] Manual browser testing covered the changed feature
 - [ ] Mobile checks (DevTools device emulation, ideally also a real phone)
 - [ ] Offline behavior verified (DevTools → Network → "Offline")

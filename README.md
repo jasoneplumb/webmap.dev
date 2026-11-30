@@ -109,6 +109,7 @@ npm run type-check   # TypeScript validation
 npm run lint         # ESLint
 npm test             # Run unit tests
 npm run size         # size-limit check (main JS chunk, 150 kB gzipped budget)
+npm run gate         # Pre-PR quality gate: type-check, lint, test, build, size
 npm run og           # Regenerate the social-preview OG image
 npm run icons        # Regenerate maskable PWA icons
 npm run screenshots  # Regenerate the preview screenshots in docs/images/

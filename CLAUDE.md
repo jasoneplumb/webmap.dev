@@ -28,6 +28,7 @@ npm run type-check   # TypeScript check (tsc --noEmit)
 npm run lint         # ESLint
 npm test             # vitest run
 npm run size         # size-limit (gzipped JS bundle; run `npm run build` first — measures dist/ as-is; cap lives in package.json, raised per feature wave)
+npm run gate         # Pre-PR quality gate: type-check, lint, test, build, size (in that order)
 ```
 
 ## File Structure
@@ -68,4 +69,4 @@ docs/adr/                    # Architecture Decision Records
 ## Notes
 
 - `esri-leaflet-geocoder.d.ts` is a local type stub — the package lacks complete TypeScript types
-- Verify changes with `npm run type-check && npm run lint && npm test`; UI changes also require manual browser testing
+- Before opening a PR, run `npm run gate` (type-check, lint, test, build, then the size budget against the fresh build). It is the single pre-PR quality gate; UI changes also require manual browser testing
