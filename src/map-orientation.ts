@@ -518,9 +518,23 @@ export function attachMapOrientation(map: L.Map): void {
 }
 
 /**
+ * Whether a finger or mouse button is down on something draggable: the map, a pin or a
+ * region handle. Leaflet's static record of it, cleared on release (and when a second
+ * finger turns the drag into a pinch).
+ */
+function dragInProgress(): boolean {
+  return Boolean((L.Draggable as unknown as { _dragging?: unknown })._dragging);
+}
+
+/**
  * Bring the map's rotation in line with the orientation mode and the heading currently
  * drawn on the position marker. Cheap when nothing changes, so it is safe to call from
  * the heading indicator at orientation-event rate. A no-op until attachMapOrientation().
+ *
+ * The bearing is held while a drag is in progress: Leaflet measures a drag from where it
+ * started, so the patched offset correction would turn the whole distance already dragged
+ * and swing the content out from under the finger (#373). The first call after release
+ * catches up. Returning to north-up is a deliberate choice and is never held.
  */
 export function updateMapOrientation(state: AppState): void {
   const map = mapRef;
@@ -534,6 +548,6 @@ export function updateMapOrientation(state: AppState): void {
   }
   // No heading yet: there is nothing to point up, so the map stays as it is.
   const heading = state.shownHeadingDeg;
-  if (heading === null) return;
+  if (heading === null || dragInProgress()) return;
   setRotation(map, true, nextMapBearing(bearingDeg, heading, BEARING_STEP_DEG), pivot);
 }

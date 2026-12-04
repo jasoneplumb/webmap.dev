@@ -1460,11 +1460,27 @@ body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
    selection handles visible, but #262 has since filled the bottom-left with the control
    column and the bottom centre with the navigation sheet, so the bottom is now the
    crowded edge and the top is empty. The collapse affordance below still does the real
-   work of getting the panel out of the way on a short viewport. (#289) */
-@media (max-width: 768px) {
+   work of getting the panel out of the way on a short viewport. (#289)
+
+   "Short" includes a phone in landscape, which is wider than 768px: there the panel covers
+   most of the height, and on a turned map it lies over the preselected handles. (#373) */
+@media (max-width: 768px), (max-height: 500px) {
   /* Collapsed state — hide body, keep header as a thin bar */
   .offline-dl-panel--collapsed .offline-dl-panel__body {
     display: none;
+  }
+}
+
+/* On a short screen with the map turned, the collapsed bar also moves up and to the right.
+   The preselected region is centred, with its upper handle or handles somewhere between the
+   top edge and the usual panel position, so a centred bar covers one at either height. */
+@media (max-height: 500px) {
+  body.map-rotated .offline-dl-panel--collapsed {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: auto;
+    right: calc(64px + env(safe-area-inset-right, 0px));
+    transform: none;
+    width: max-content;
   }
 }
 
@@ -1476,12 +1492,12 @@ body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
   border-bottom: 1px solid #eee;
 }
 
-/* Collapse chevron — visible on mobile only */
+/* Collapse chevron — visible only where the panel can collapse (as above) */
 .offline-dl-panel__chevron {
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) {
   .offline-dl-panel__header {
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;

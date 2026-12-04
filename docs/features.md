@@ -92,7 +92,7 @@ If you unticked it, or your install predates the option, tap the compass rose an
 **North up and direction up.** Once the compass is enabled, tapping the rose switches the map between two orientations:
 
 - **North up** (default) — the map does not turn. This is how the app behaved before the choice existed.
-- **Direction up** — the map turns so your direction points up the screen. It uses the same direction as the heading ring: travel direction while moving, the way you are facing while stopped. The map re-turns only when that direction has moved more than 5° from what is on screen, and it turns about your GPS position, so the blue dot stays where it is. If you have panned your position off the screen, it turns about the centre of the screen instead.
+- **Direction up** — the map turns so your direction points up the screen. It uses the same direction as the heading ring: travel direction while moving, the way you are facing while stopped. The map re-turns only when that direction has moved more than 5° from what is on screen, and it turns about your GPS position, so the blue dot stays where it is. If you have panned your position off the screen, it turns about the centre of the screen instead. While you are dragging the map, a pin or a region handle, the map does not re-turn; it catches up when you let go.
 
 Popups, tooltips and pins stay upright while the map is turned, and the arrow keys pan along the screen's axes. The compass rose points to the map's north, which differs from where your device points when the map is following your direction of travel. The hillshade overlay is lit from a fixed direction on the map, so its light source turns with the map.
 
@@ -212,7 +212,7 @@ The "Download" text label collapses to icon-only after the first tap.
 
 **Saved regions.** The panel lists every saved region with its layers, zoom range, and size. **Delete** removes a region's tiles and frees quota. The Layers popover badges each layer with its offline coverage — "N saved regions" for downloadable layers, "browsed areas" for the rest.
 
-**Mobile.** The panel anchors to the bottom of the screen so it doesn't block the selection handles. Tap the header to collapse / expand the panel while dragging.
+**Mobile.** The panel anchors to the bottom of the screen so it doesn't block the selection handles. Tap the header to collapse / expand the panel while dragging; this also works on a short screen such as a phone in landscape.
 
 **Limits:**
 
