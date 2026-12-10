@@ -139,6 +139,8 @@ If gate 1 fails and cannot be fixed, the mechanism is rejected: try the runner-u
 
 **Since the spike ([#370](https://github.com/jasoneplumb/webmap.dev/issues/370)).** Tooltips and zoom-animating popups are counter-rotated; arrow keys pan along the screen axes; fit-bounds, popup auto-pan, the offline-download selection and the search bias use the visible viewport; the spinner and offline panel sit on `<body>`; and the rose shows the map's north while the map is turned. Hillshade lighting still turns with the map, and the on-device gates above have not been run. These add private patches on `Popup._animateZoom`, `Popup._adjustPan`, `Tooltip._setPosition` and the keyboard handler's `_panKeys` / `_setPanDelta`, plus instance overrides of `getBounds` and `getBoundsZoom`.
 
+**Bearing held during a drag ([#373](https://github.com/jasoneplumb/webmap.dev/issues/373)).** Leaflet measures a drag from its start, so the `Draggable._updatePosition` correction turned the whole dragged distance by whatever the bearing had since become. In headless Chrome emulating a touch phone, a 30° step in mid-drag left the grabbed point about 95 px from the finger. `updateMapOrientation()` now applies no bearing step while `L.Draggable._dragging` (a further private internal) is set; the first heading update after release catches up. A switch to north-up is not held. Gate 2 judges "pan following the finger" with this in place; it has not been run on a device.
+
 **Private Leaflet internals added:** `Draggable._updatePosition`, `Marker._setPos`, `Popup._updatePosition` and `Map._controlContainer`. They fall under the same exact-pin policy as the `GridLayer` patches.
 
 ## Consequences
