@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **The attribution line starts with a link to the project's source code.** "Source" is now the first item in the line, ahead of the Leaflet credit and the map providers, for every base map and overlay. It opens the GitHub repository in a new tab. Not yet checked on a device (#383)
+
 ## v0.55.1 (2026-11-28)
 
 Direction up is fixed: the screen corners are filled at every angle, and labels, popups, panning and fit-to-results behave while the map is turned.

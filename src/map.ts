@@ -10,7 +10,7 @@ import { createHillshadeLayer, type HillshadeLayer } from './hillshade';
 import { createTileGridLayer, geometryOf, type TileGridLayer } from './tile-grid';
 import { OSM_TILE_CACHE_NAME, REGION_TILE_CACHE_NAME } from './sw-constants';
 import { hasSavedLayer, savedRegionCoversTile } from './offline-regions';
-import { sourceCredit } from './attribution';
+import { attributionPrefix, sourceCredit } from './attribution';
 import { clientToContainerPoint } from './map-orientation';
 
 /** Leaflet grid-layer internals that @types/leaflet doesn't declare.
@@ -340,8 +340,12 @@ export function createMap(): L.Map {
 
   L.control.scale({ position: 'bottomleft' }).addTo(map);
   L.control.zoom({ position: 'bottomleft' }).addTo(map);
-  // Move the auto-added attribution into the bottom-left cluster too
-  if (map.attributionControl) map.attributionControl.setPosition('bottomleft');
+  // Move the auto-added attribution into the bottom-left cluster too, and start its line with
+  // the link to this project's source ahead of Leaflet's own credit.
+  if (map.attributionControl) {
+    map.attributionControl.setPosition('bottomleft');
+    map.attributionControl.setPrefix(attributionPrefix(map.attributionControl.options.prefix));
+  }
   map.setZoom(2);
 
   // All layers are now free, community-maintained OSM sources
