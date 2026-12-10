@@ -1,6 +1,7 @@
 /**
  * Intent: Build the per-provider credits in the map's attribution line, each linking to that
- *   source's own documentation — the style's colour key where one is published
+ *   source's own documentation — the style's colour key where one is published — and the
+ *   prefix that starts the line with a link to this project's source code
  * Context: Consumed by map.ts, which passes the result as each tile layer's `attribution`;
  *   Leaflet refcounts those strings by exact text, so each credit must be built once
  * Pattern: Pure string builder — no DOM, so the markup is unit-testable
@@ -26,4 +27,26 @@
  */
 export function sourceCredit(label: string, href: string, title: string): string {
   return `<a href="${href}" target="_blank" rel="noopener noreferrer" title="${title}">${label}</a>`;
+}
+
+/** Where this project's own source code lives; the first link in the attribution line. */
+export const SOURCE_CODE_URL = 'https://github.com/jasoneplumb/webmap.dev/';
+
+/**
+ * The attribution line's prefix: the project's source link, then Leaflet's own credit.
+ *
+ * Leaflet prints the prefix ahead of every layer credit, and prints it even when no layer
+ * contributes one, so the prefix is the only slot that keeps the source link first for every
+ * combination of base map and overlays.
+ *
+ * The separator is the markup Leaflet itself puts between the prefix and the credits, so the two
+ * prefix items read as part of the same line.
+ *
+ * @param leafletPrefix  The control's existing prefix, kept so the Leaflet credit survives.
+ *                       Leaflet types it as `string | false`; anything empty is dropped.
+ */
+export function attributionPrefix(leafletPrefix: string | boolean | undefined): string {
+  const sourceLink = sourceCredit('Source', SOURCE_CODE_URL, 'webmap.dev source code on GitHub');
+  if (typeof leafletPrefix !== 'string' || leafletPrefix === '') return sourceLink;
+  return `${sourceLink} <span aria-hidden="true">|</span> ${leafletPrefix}`;
 }
