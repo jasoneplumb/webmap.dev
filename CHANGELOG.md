@@ -1,10 +1,22 @@
 # Changelog
 
-## Unreleased
+## v0.56.0 (2026-12-10)
+
+The attribution line now starts with a link to the project's source, and a turned map no longer slides out from under your finger mid-drag.
 
 ### Added
 
-- **The attribution line starts with a link to the project's source code.** "Source" is now the first item in the line, ahead of the Leaflet credit and the map providers, for every base map and overlay. It opens the GitHub repository in a new tab. Not yet checked on a device (#383)
+- **The attribution line starts with a link to the project's source code.** "Source" is now the first item in the line, ahead of the Leaflet credit and the map providers, for every base map and overlay. It opens the GitHub repository in a new tab (#383, #384)
+
+### Fixed
+
+- **The map holds its bearing while you drag it in direction up.** A turn that arrived mid-drag swung the map out from under the finger, leaving the grabbed point up to about 150 px away. The map now waits until the drag ends before it re-turns. Reproduced and checked in headless Chrome with emulated touch, not yet on a device (#373, #380, follow-up #379)
+- **The offline-download handles stay reachable on a turned map in phone landscape.** The offline panel could collapse only on screens up to 768px wide, so in landscape it covered the region handles. It now also collapses on screens up to 500px tall, and while the map is turned the collapsed bar moves up and right, clear of the handles. Not yet checked on a device (#373, #380)
+
+### Internal
+
+- **`npm run gate` is the single pre-PR quality gate.** It runs type-check, lint, tests, build and the size budget in that order, so the size check always measures the build that just finished (#377, #378)
+- Dependency updates: terser 5.46.1 to 5.51.4 and cross-spawn 7.0.6 to 7.1.2 (#381, #382)
 
 ## v0.55.1 (2026-11-28)
 
