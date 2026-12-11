@@ -33,7 +33,9 @@ Runs when:
 - A PR with the `review-requested` label is force-pushed (`synchronize`) — rebased branches re-review without manual label cycling
 - Manually dispatched via `workflow_dispatch`
 
-PRs that modify the `claude-code-review.yml` file itself fail with a 401 "Workflow validation failed" — this is intentional security behavior in the upstream action. Add the `no-review` label and merge those PRs directly.
+PRs that modify the `claude-code-review.yml` file itself fail with a 401 "Workflow validation failed" — this is intentional security behavior in the upstream action, so such a PR cannot pass its own review check. Once `ci` is green, the operator merges it with the policy override (`pr-merge.sh <N> --force-policy --admin-fallback`). Do not use the `no-review` label for it.
+
+**Review format.** The reviewer posts one comment whose first line is `🔍 Review verdict: N findings (at <sha>)`, followed by one bullet per finding with a bold severity (High, Medium, Low or Nit). The merge tooling reads that line to decide whether a PR may merge. A run that posts no verdict comment fails the check.
 
 ### Deploy Workflow (`deploy.yml`)
 
