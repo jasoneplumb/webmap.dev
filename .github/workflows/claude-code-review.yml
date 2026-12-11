@@ -25,9 +25,11 @@ jobs:
     # check in the action (prevents self-modifying PRs from bypassing review), because
     # the action requires the workflow file on the PR branch to match the default-branch
     # version exactly. Such a PR cannot pass its own review check. Once `ci` is green,
-    # admin-merge it: `gh pr merge <N> --squash --delete-branch --admin`. Do NOT reach
-    # for the 'no-review' label here — that label is reserved for docs/skill/config-only
-    # changes, and using it to bypass review on a workflow edit hides a real gap.
+    # the operator merges it with the policy override:
+    # `~/.claude/scripts/pr-merge.sh <N> --repo <owner/repo> --force-policy --admin-fallback`.
+    # Do NOT reach for the 'no-review' label here — that label is reserved for
+    # docs/skill/config-only changes, and using it to bypass review on a workflow edit
+    # hides a real gap.
     if: |
       github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'review-requested') ||
@@ -39,8 +41,15 @@ jobs:
       pull-requests: write
       issues: read
       id-token: write
+    env:
+      PR: ${{ inputs.pr_number || github.event.pull_request.number }}
 
     steps:
+      # Timestamp before the review so the tripwire below counts only this run's comment.
+      - name: Mark review start
+        id: start
+        run: echo "ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -73,17 +82,55 @@ jobs:
           allowed_bots: 'dependabot[bot]'
           prompt: |
             REPO: ${{ github.repository }}
-            PR NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
+            PR NUMBER: ${{ env.PR }}
 
-            Please review this pull request and provide feedback on:
-            - Code quality and best practices
-            - Potential bugs or issues
-            - Performance considerations
+            Review this pull request for:
+            - Bugs, logic errors and unhandled edge cases
             - Security concerns
-            - Test coverage
+            - Performance problems
+            - Missing or misleading test coverage
+            - Departures from the conventions in the repository's CLAUDE.md
 
-            Use the repository's CLAUDE.md for guidance on style and conventions. Be constructive and helpful in your feedback.
+            Focus on substantive issues. Skip formatting and naming bikeshedding.
 
-            Use `gh pr comment` with your Bash tool to leave your review as a comment on the PR.
+            Post the review as ONE comment with `gh pr comment`. The merge tooling parses
+            that comment, so follow this format exactly:
+
+            1. The first line is the verdict, with nothing before it:
+
+                   🔍 Review verdict: N findings (at <sha>)
+
+               N is the number of findings listed below it. <sha> is the PR head commit,
+               from `gh pr view <PR NUMBER> --json headRefOid --jq .headRefOid`. Post the
+               comment even when N is 0.
+
+            2. After a blank line, one bullet per finding, each starting with its severity
+               in bold:
+
+                   - **Medium** `src/file.ts:42`: what is wrong, and what to do about it
+
+               The severity is exactly one of High, Medium, Low or Nit. High and Medium
+               mean the finding should be fixed before merge. Low and Nit do not block.
+
+            3. Use bold for the severity labels only, and do not add headings. Anything that
+               is not a finding (what the change does well, areas with no concerns) goes in
+               one short plain paragraph after the bullets, or is left out.
 
           claude_args: '--allowed-tools "Read,Glob,Grep,Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"'
+
+      # A green check with no verdict comment is a vacuous gate: the merge policy
+      # (pr-review-state.sh) recognises a review only by its "Review verdict" line, and
+      # refuses to merge a PR whose review check passed without one (#385).
+      - name: Fail if the review posted no verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ steps.start.outputs.ts }}
+        run: |
+          verdicts=$(gh api --paginate "repos/${{ github.repository }}/issues/$PR/comments?per_page=100" \
+            --jq "[.[] | select(.user.type == \"Bot\" and .created_at >= \"$SINCE\") | select(.body | test(\"Review verdict\"))] | length" \
+            | awk '{n += $1} END {print n + 0}')
+          echo "verdict comments posted by this run: $verdicts"
+          if [ "$verdicts" -eq 0 ]; then
+            echo "::error::Review run posted no 'Review verdict' comment; vacuous review gate."
+            exit 1
+          fi
