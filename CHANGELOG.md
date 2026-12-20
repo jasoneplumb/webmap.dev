@@ -1,10 +1,17 @@
 # Changelog
 
-## Unreleased
+## v0.57.0 (2026-12-20)
+
+A link can now hold the map at a fixed bearing, for debugging direction up, and ADR-009's on-device gates are dropped after five checks passed on a phone.
 
 ### Added
 
-- **`?rotate=<degrees>` holds the map at a fixed bearing.** A testing aid for the direction-up checks: it turns the map on load, with or without a compass, and overrides the heading. A message on load says the map is being held. Without the parameter nothing changes. ADR-009's on-device gates are dropped (#379)
+- **`?rotate=<degrees>` holds the map at a fixed bearing.** A debugging aid for direction up: it turns the map on load, with or without a compass, and overrides the heading and the stored orientation. A message at the top of the screen says the map is being held, then fades after 5 seconds. Without the parameter nothing changes (#379, #388)
+
+### Internal
+
+- **ADR-009's on-device gates are dropped.** The ADR records what was checked on a phone instead (follow without stutter, no re-turn while dragging, the offline-download handles, the offline panel and spinner, and the compass rose on GPS course), that hillshade lighting stays fixed to the map, and that the map keeps turning in steps (#379, #388, #389)
+- The review workflow now posts a verdict line that the merge policy can read (#385, #386)
 
 ## v0.56.0 (2026-12-10)
 
