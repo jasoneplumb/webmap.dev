@@ -327,6 +327,28 @@ body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
   opacity: 1;
 }
 
+/* ?rotate= notice (ADR-009). Its own element: the first GPS fix clears the toast. */
+.fixed-bearing-notice {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(30, 30, 30, 0.85);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font: 14px sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1000;
+  animation: fixed-bearing-notice-fade forwards;
+}
+
+@keyframes fixed-bearing-notice-fade {
+  0%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* Dismissible toast: wraps text and shows a close button */
 #locate-toast.dismissible {
   white-space: normal;

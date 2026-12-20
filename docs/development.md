@@ -345,6 +345,7 @@ npx vitest          # watch mode
 - **Compass** — tap to enable; on iOS verify the permission prompt; rotate the device and verify the rose tracks.
 - **Layers** — switch base maps; toggle hillshade; verify selections persist on reload.
 - **Offline** — DevTools → Network → "Offline"; pan/zoom should keep working; tile-error fallback fills missing tiles from parent-zoom; offline banner appears.
+- **Rotated map** — add `?rotate=45` to the URL to hold the map at a fixed bearing, with or without a compass (`?rotate=0` is the oversized square at 0°). Check pin drop, pan, zoom and popups against north-up.
 - **Consent** — clear `webmap-consent-version` from `localStorage` and reload; verify the modal blocks interaction until accepted.
 
 ## Quality Gate (Before Committing)

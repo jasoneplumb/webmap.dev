@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`?rotate=<degrees>` holds the map at a fixed bearing.** A testing aid for the direction-up checks: it turns the map on load, with or without a compass, and overrides the heading. A message on load says the map is being held. Without the parameter nothing changes. The ADR-009 on-device gates are now optional and have not been run (#379)
+
 ## v0.56.0 (2026-12-10)
 
 The attribution line now starts with a link to the project's source, and a turned map no longer slides out from under your finger mid-drag.
