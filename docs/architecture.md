@@ -163,7 +163,7 @@ Four implementation details matter:
 3. **Bearing rule.** `heading-indicator.ts` calls `updateMapOrientation()` after drawing. The pure rules live in `map-rotation.ts`: direction-up is effective only with a compass grant; the bearing follows `state.shownHeadingDeg` but only steps when it differs by more than 5° (`BEARING_STEP_DEG`); and each step pans the map so the GPS position stays fixed on screen, or turns about the screen centre when that position is off screen. No step is applied while a Leaflet drag is in progress, because a drag is measured from its start and a mid-drag turn would swing the content out from under the finger (#373).
 4. **Not at first paint.** The transform composites `#map`, which the iOS render-freeze note in `style.css` warns about at first paint. The map only turns after a compass grant and a heading, both of which arrive later.
 
-ADR-009 lists on-device gates for this mode, which have not been run. Under rotation, the hillshade sun stays fixed in map space and the map turns in instant steps.
+ADR-009 lists on-device gates for this mode. They are optional and have not been run; `?rotate=<deg>` holds the map at a fixed bearing for running them. Under rotation, the hillshade sun stays fixed in map space and the map turns in instant steps.
 
 **GPS weak-signal hysteresis.** A badge surfaces in the UI when fixes degrade. Two-fix streaks debounce the badge in either direction with a deadband (25–30 m) so flickering signal doesn't toggle the badge.
 

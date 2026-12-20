@@ -1,6 +1,6 @@
 # ADR-009: Rotate the map by turning an oversized container
 
-- **Status:** Accepted, with the on-device gates below. Supersedes the "map does not rotate" part of [ADR-006](ADR-006-routed-guidance.md) decision 2, and the same sentence in [ADR-008](ADR-008-heading-source-selection.md).
+- **Status:** Accepted. The on-device gates below became optional on 2026-12-19 (see [Amendment](#amendment-2026-12-19-the-gates-do-not-block)). Supersedes the "map does not rotate" part of [ADR-006](ADR-006-routed-guidance.md) decision 2, and the same sentence in [ADR-008](ADR-008-heading-source-selection.md).
 - **Date:** 2026-11-14
 - **Issue:** [#366](https://github.com/jasoneplumb/webmap.dev/issues/366) (Phase 1 of 3)
 - **Spike:** branch [`spike/366-map-rotation`](https://github.com/jasoneplumb/webmap.dev/tree/spike/366-map-rotation), never to be merged
@@ -95,7 +95,7 @@ Constraints any mechanism has to meet:
 - `@tomickigrzegorz/leaflet-rotate`, until its provenance is settled.
 - MapLibre GL, on size (about 2× the cap on its own), scope (a full rewrite) and first-paint freeze risk.
 
-**Gates on Phase 3.** Each must pass before direction-up ships. "iPhone" means the operator's current iPhone on its current iOS. "Android" means any Android phone on current Chrome. Each gate is pass/fail:
+**Gates on Phase 3.** Each was to pass before direction-up shipped (amended below). "iPhone" means the operator's current iPhone on its current iOS. "Android" means any Android phone on current Chrome. Each gate is pass/fail:
 
 1. **iOS freeze soak.**
    - Devices: iPhone, in both Safari and Edge (WKWebView).
@@ -115,6 +115,14 @@ Constraints any mechanism has to meet:
      - offline, a saved region still fills the oversized square away from its edges.
 
 If gate 1 fails and cannot be fixed, the mechanism is rejected: try the runner-up or close Phase 3. Do not ship a direction-up mode that can freeze the app.
+
+### Amendment (2026-12-19): the gates do not block
+
+Direction-up shipped before any of the three gates had been run on a device. They are now optional and do not block a release ([#379](https://github.com/jasoneplumb/webmap.dev/issues/379)).
+
+- **Accepted risk.** A white or frozen screen, a WebContent reload, corner tile gaps or a pointer path that is wrong under rotation may first show up in real use.
+- **Unchanged.** The pass criteria above still define each gate. If gate 1 is run and fails and cannot be fixed, the rejection rule above still applies.
+- **Fixed bearing.** The app now takes the spike's `?rotate=<deg>` parameter, so gates 2 and 3 can be run on the deployed app. It turns the map on load and holds it there, whatever the compass, heading or stored orientation say. Without the parameter nothing changes.
 
 ## What the spike showed, and what it did not
 
