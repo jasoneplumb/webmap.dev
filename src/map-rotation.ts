@@ -93,13 +93,14 @@ export function parseOrientationMode(raw: string | null): MapOrientationMode {
 
 /**
  * Bearing fixed by `?rotate=<deg>` for the on-device checks in ADR-009, or null when the
- * parameter is absent or not a finite number. Degrees clockwise, as `rotate()` takes them.
+ * parameter is absent or not a finite number. Degrees clockwise, as `rotate()` takes them,
+ * reduced to within a turn so that CSS never receives exponential notation.
  */
 export function parseFixedBearing(search: string): number | null {
   const raw = new URLSearchParams(search).get('rotate');
   if (raw === null || raw.trim() === '') return null;
   const deg = Number(raw);
-  return Number.isFinite(deg) ? deg : null;
+  return Number.isFinite(deg) ? deg % 360 : null;
 }
 
 /**

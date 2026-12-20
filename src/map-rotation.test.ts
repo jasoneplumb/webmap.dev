@@ -149,6 +149,11 @@ describe('parseFixedBearing', () => {
     expect(parseFixedBearing('?debug=1&rotate=-22.5')).toBe(-22.5);
   });
 
+  it('reduces to within a turn', () => {
+    expect(parseFixedBearing('?rotate=405')).toBe(45);
+    expect(Math.abs(parseFixedBearing('?rotate=1e300') ?? Number.NaN)).toBeLessThan(360);
+  });
+
   it('keeps zero, which turns the oversized square without an angle', () => {
     expect(parseFixedBearing('?rotate=0')).toBe(0);
   });
