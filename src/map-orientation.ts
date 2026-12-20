@@ -40,6 +40,8 @@ import {
 const MODE_STORAGE_KEY = 'webmap-orientation-mode';
 /** Clearance from the screen edge for a preselected region's corner drag handles. */
 const SELECTION_MARGIN_PX = 24;
+/** How long the notice that `?rotate=` is holding the map stays up. */
+const FIXED_BEARING_NOTICE_MS = 5000;
 
 /**
  * Markers that draw a bearing in map space and must turn WITH the map, not stay upright.
@@ -488,10 +490,25 @@ export function clientToContainerPoint(map: L.Map, clientX: number, clientY: num
   return map.mouseEventToContainerPoint(position as MouseEvent);
 }
 
+/**
+ * Say why the map is turned and why the compass does not move it, for someone who opened a
+ * link carrying `?rotate=`. Not the shared toast: the first GPS fix clears that one.
+ */
+function announceFixedBearing(deg: number): void {
+  const notice = document.createElement('div');
+  notice.className = 'fixed-bearing-notice';
+  notice.setAttribute('role', 'status');
+  notice.textContent = `Map held at ${deg}° by ?rotate`;
+  notice.style.animationDuration = `${FIXED_BEARING_NOTICE_MS}ms`;
+  document.body.appendChild(notice);
+  setTimeout(() => notice.remove(), FIXED_BEARING_NOTICE_MS);
+}
+
 /** Instance wiring. Call once, after createMap(). */
 export function attachMapOrientation(map: L.Map): void {
   mapRef = map;
   fixedBearingDeg = parseFixedBearing(window.location.search);
+  if (fixedBearingDeg !== null) announceFixedBearing(fixedBearingDeg);
   const container = map.getContainer();
   patchViewportQueries(map);
 

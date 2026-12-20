@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import L from 'leaflet';
 import {
   attachMapOrientation,
@@ -41,6 +41,10 @@ describe('updateMapOrientation while a drag is in progress (#373)', () => {
     return turnedMapBearing();
   }
 
+  it('shows no fixed-bearing notice without ?rotate=', () => {
+    expect(document.querySelector('.fixed-bearing-notice')).toBeNull();
+  });
+
   it('does not make the first turn under a finger', () => {
     draggable._dragging = {};
     expect(headTo(315)).toBeNull();
@@ -69,6 +73,7 @@ describe('updateMapOrientation with ?rotate= (#379)', () => {
   let el: HTMLElement;
 
   beforeAll(() => {
+    vi.useFakeTimers();
     window.history.replaceState(null, '', '?rotate=45');
     el = document.createElement('div');
     document.body.appendChild(el);
@@ -77,9 +82,17 @@ describe('updateMapOrientation with ?rotate= (#379)', () => {
   });
 
   afterAll(() => {
+    vi.useRealTimers();
     window.history.replaceState(null, '', window.location.pathname);
     map.remove();
     el.remove();
+  });
+
+  it('says the map is held, then clears the notice', () => {
+    const notice = (): Element | null => document.querySelector('.fixed-bearing-notice');
+    expect(notice()?.textContent).toBe('Map held at 45° by ?rotate');
+    vi.advanceTimersByTime(5000);
+    expect(notice()).toBeNull();
   });
 
   it('turns the map with no compass grant or heading', () => {

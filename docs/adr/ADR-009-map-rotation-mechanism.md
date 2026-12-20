@@ -122,7 +122,7 @@ Direction-up shipped before any of the three gates had been run on a device. The
 
 - **Accepted risk.** A white or frozen screen, a WebContent reload, corner tile gaps or a pointer path that is wrong under rotation may first show up in real use.
 - **Unchanged.** The pass criteria above still define each gate. If gate 1 is run and fails and cannot be fixed, the rejection rule above still applies.
-- **Fixed bearing.** The app now takes the spike's `?rotate=<deg>` parameter, so gates 2 and 3 can be run on the deployed app. It turns the map on load and holds it there, whatever the compass, heading or stored orientation say. Without the parameter nothing changes.
+- **Fixed bearing.** The app now takes the spike's `?rotate=<deg>` parameter, so gates 2 and 3 can be run on the deployed app. It turns the map on load and holds it there, whatever the compass, heading or stored orientation say, and a notice on load says so. Without the parameter nothing changes.
 
 ## What the spike showed, and what it did not
 
