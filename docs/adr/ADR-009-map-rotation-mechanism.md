@@ -118,11 +118,11 @@ If gate 1 fails and cannot be fixed, the mechanism is rejected: try the runner-u
 
 ### Amendment (2026-12-19): the gates do not block
 
-Direction-up shipped before any of the three gates had been run on a device. They are now optional and do not block a release ([#379](https://github.com/jasoneplumb/webmap.dev/issues/379)).
+Direction-up shipped before any of the three gates had been run on a device. They are now optional and do not block a release ([#379](https://github.com/jasoneplumb/webmap.dev/issues/379)). *Superseded on 2026-12-20 by the amendment below: the gates were dropped, and the "Unchanged" bullet no longer holds.*
 
 - **Accepted risk.** A white or frozen screen, a WebContent reload, corner tile gaps or a pointer path that is wrong under rotation may first show up in real use.
-- **Unchanged.** The pass criteria above still define each gate. If gate 1 is run and fails and cannot be fixed, the rejection rule above still applies.
-- **Fixed bearing.** The app now takes the spike's `?rotate=<deg>` parameter, so gates 2 and 3 can be run on the deployed app. It turns the map on load and holds it there, whatever the compass, heading or stored orientation say, and a notice on load says so. Without the parameter nothing changes.
+- **Unchanged (until 2026-12-20).** The pass criteria above still defined each gate. If gate 1 was run and failed and could not be fixed, the rejection rule above still applied.
+- **Fixed bearing.** The app now takes the spike's `?rotate=<deg>` parameter, so gates 2 and 3 could be run on the deployed app. It turns the map on load and holds it there, whatever the compass, heading or stored orientation say, and a notice on load says so. Without the parameter nothing changes.
 
 ### Amendment (2026-12-20): the gates are dropped
 
