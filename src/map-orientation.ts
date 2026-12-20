@@ -8,7 +8,8 @@
  *
  * North-up is left exactly as it was before this module existed: the container geometry,
  * the control DOM and every patched method behave as stock Leaflet until the first time
- * direction-up actually turns the map.
+ * direction-up actually turns the map. `?rotate=<deg>` is the one exception: it turns the
+ * map to that bearing on load and holds it there, for the on-device checks in ADR-009.
  *
  * The applied bearing lives here rather than in AppState because the prototype patches
  * below run inside Leaflet with no state in reach — the same reason guidance.ts keeps its
@@ -25,6 +26,7 @@ import {
   isOnScreen,
   nextMapBearing,
   panIntoView,
+  parseFixedBearing,
   parseOrientationMode,
   pivotPanOffset,
   rotateVec,
@@ -57,6 +59,8 @@ let rotationOn = false;
  * nothing at all, so a session that stays north-up leaves no trace on Leaflet's elements.
  */
 let hasRotated = false;
+/** Set by `?rotate=<deg>`; overrides the orientation mode, the compass and the heading. */
+let fixedBearingDeg: number | null = null;
 let mapRef: L.Map | null = null;
 const bearingListeners = new Set<() => void>();
 
@@ -487,6 +491,7 @@ export function clientToContainerPoint(map: L.Map, clientX: number, clientY: num
 /** Instance wiring. Call once, after createMap(). */
 export function attachMapOrientation(map: L.Map): void {
   mapRef = map;
+  fixedBearingDeg = parseFixedBearing(window.location.search);
   const container = map.getContainer();
   patchViewportQueries(map);
 
@@ -540,6 +545,10 @@ export function updateMapOrientation(state: AppState): void {
   const map = mapRef;
   if (map === null) return;
   const pivot = state.youAreHereLocation;
+  if (fixedBearingDeg !== null) {
+    setRotation(map, true, fixedBearingDeg, pivot);
+    return;
+  }
 
   const mode = effectiveOrientationMode(state.compassPermission === 'granted', state.orientationMode);
   if (mode === 'north-up') {

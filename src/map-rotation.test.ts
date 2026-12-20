@@ -8,6 +8,7 @@ import {
   isOnScreen,
   nextMapBearing,
   panIntoView,
+  parseFixedBearing,
   parseOrientationMode,
   pivotPanOffset,
   roseAngleDeg,
@@ -139,6 +140,23 @@ describe('parseOrientationMode', () => {
     expect(parseOrientationMode('north-up')).toBe('north-up');
     expect(parseOrientationMode(null)).toBe('north-up');
     expect(parseOrientationMode('garbage')).toBe('north-up');
+  });
+});
+
+describe('parseFixedBearing', () => {
+  it('reads the bearing from ?rotate=', () => {
+    expect(parseFixedBearing('?rotate=45')).toBe(45);
+    expect(parseFixedBearing('?debug=1&rotate=-22.5')).toBe(-22.5);
+  });
+
+  it('keeps zero, which turns the oversized square without an angle', () => {
+    expect(parseFixedBearing('?rotate=0')).toBe(0);
+  });
+
+  it('is null without a finite number, leaving orientation alone', () => {
+    for (const search of ['', '?other=45', '?rotate', '?rotate=', '?rotate=%20', '?rotate=north', '?rotate=Infinity']) {
+      expect(parseFixedBearing(search)).toBeNull();
+    }
   });
 });
 

@@ -92,6 +92,17 @@ export function parseOrientationMode(raw: string | null): MapOrientationMode {
 }
 
 /**
+ * Bearing fixed by `?rotate=<deg>` for the on-device checks in ADR-009, or null when the
+ * parameter is absent or not a finite number. Degrees clockwise, as `rotate()` takes them.
+ */
+export function parseFixedBearing(search: string): number | null {
+  const raw = new URLSearchParams(search).get('rotate');
+  if (raw === null || raw.trim() === '') return null;
+  const deg = Number(raw);
+  return Number.isFinite(deg) ? deg : null;
+}
+
+/**
  * Direction-up needs a compass: without a grant the map is north-up whatever was stored.
  * The stored value is left alone, so a later grant restores the user's choice.
  */
