@@ -14,6 +14,7 @@
     "size": "size-limit",
     "gate": "npm run type-check && npm run lint && npm test && npm run build && npm run size",
     "og": "node scripts/generate-og-image.mjs",
+    "thumb": "node scripts/generate-readme-thumbnail.mjs",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "icons": "node scripts/generate-maskable-icons.mjs"
   },
