@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Internal
+
+- **The README starts with a thumbnail of the app that links to the full-size photo.** The 640 px thumbnail is generated from `docs/images/webmap.jpg` by `npm run thumb`, so the README does not make every visitor download the 9.6 MB original (#390)
+
 ## v0.57.0 (2026-12-20)
 
 A link can now hold the map at a fixed bearing, for debugging direction up, and ADR-009's on-device gates are dropped after five checks passed on a phone.

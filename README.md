@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="docs/images/webmap.jpg"><img src="docs/images/webmap-thumb.jpg" alt="webmap.dev open in Chrome on a portrait monitor, showing aerial imagery of Hillsboro, Oregon with a route overlay" width="320" /></a>
+</p>
+
 # webmap.dev
 
 [![CI](https://github.com/jasoneplumb/webmap.dev/actions/workflows/ci.yml/badge.svg)](https://github.com/jasoneplumb/webmap.dev/actions/workflows/ci.yml)
@@ -111,6 +115,7 @@ npm test             # Run unit tests
 npm run size         # size-limit check (main JS chunk, 150 kB gzipped budget)
 npm run gate         # Pre-PR quality gate: type-check, lint, test, build, size
 npm run og           # Regenerate the social-preview OG image
+npm run thumb        # Regenerate docs/images/webmap-thumb.jpg from webmap.jpg
 npm run icons        # Regenerate maskable PWA icons
 npm run screenshots  # Regenerate the preview screenshots in docs/images/
 ```
@@ -178,7 +183,7 @@ scripts/
   deploy-webmap.sh      # runs on the host: extract content, apply nginx conf, verify, roll back
   test-deploy-webmap.sh # end-to-end tests for deploy-webmap.sh (part of `npm test`)
   ssh-retry.sh          # SSH/SCP retry wrapper with backoff
-  generate-og-image.mjs, generate-maskable-icons.mjs, capture-screenshots.mjs
+  generate-og-image.mjs, generate-readme-thumbnail.mjs, generate-maskable-icons.mjs, capture-screenshots.mjs
 vite.config.ts          # PWA manifest + Workbox runtime caching
 package.json            # Dependencies, scripts, version, size-limit budget
 CLAUDE.md               # Project conventions for AI-assisted development

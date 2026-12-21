@@ -42,6 +42,7 @@ npm test             # Run unit tests (vitest)
 npm run size         # size-limit check (main JS chunk, 150 kB gzipped budget)
 npm run gate         # Pre-PR quality gate: type-check, lint, test, build, size
 npm run og           # Regenerate the social-preview OG image (uses sharp)
+npm run thumb        # Regenerate the README thumbnail from docs/images/webmap.jpg (uses sharp)
 npm run icons        # Regenerate the maskable PWA icons
 npm run screenshots  # Regenerate the README preview screenshots (see below)
 ```
