@@ -129,6 +129,40 @@ describe('fetchRoute', () => {
     expect(body.directions_options).toEqual({ units: 'kilometers' });
   });
 
+  it('sends no costing_options by default (fastest route unchanged)', async () => {
+    for (const costing of ['auto', 'bicycle', 'pedestrian'] as const) {
+      mockOk(emptyTrip());
+      await fetchRoute({ start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing, units: 'metric' });
+      const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+      const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+      expect(body).not.toHaveProperty('costing_options');
+    }
+  });
+
+  it.each([
+    ['bicycle', { bicycle: { use_roads: 0.1, use_living_streets: 1 } }],
+    ['pedestrian', { pedestrian: { use_living_streets: 1 } }],
+  ] as const)('sends quiet-roads costing_options for %s', async (costing, expected) => {
+    mockOk(emptyTrip());
+    await fetchRoute({
+      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing, quietRoads: true, units: 'metric',
+    });
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+    expect(body.costing).toBe(costing);
+    expect(body.costing_options).toEqual(expected);
+  });
+
+  it('ignores quietRoads when driving', async () => {
+    mockOk(emptyTrip());
+    await fetchRoute({
+      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing: 'auto', quietRoads: true, units: 'metric',
+    });
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+    expect(body).not.toHaveProperty('costing_options');
+  });
+
   it('requests miles from Valhalla and converts lengths when units=imperial', async () => {
     mockOk({
       trip: {

@@ -727,6 +727,7 @@ body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
 .geocode-bar--peek .geocode-bar__handle,
 .geocode-bar--peek .geocode-bar__profile,
 .geocode-bar--peek .geocode-bar__profile-btn,
+.geocode-bar--peek .geocode-bar__quiet,
 .geocode-bar--peek .geocode-bar__nav,
 .geocode-bar--peek .geocode-bar__copy,
 .geocode-bar--peek .geocode-bar__close,
@@ -801,6 +802,31 @@ body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
 .geocode-bar__profile-btn--active {
   background: #111827;
   color: #fff;
+}
+
+/* Quiet-roads toggle: a pill matching the profile group's outline; filled when on */
+.geocode-bar__quiet {
+  flex: none;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  padding: 3px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.geocode-bar__quiet--active {
+  background: #111827;
+  border-color: #111827;
+  color: #fff;
+}
+
+.geocode-bar__quiet:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .geocode-bar__copy {

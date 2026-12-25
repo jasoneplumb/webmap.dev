@@ -7,8 +7,14 @@
 import L from 'leaflet';
 import { geosearch, arcgisOnlineProvider, geocodeService } from 'esri-leaflet-geocoder';
 import type { AppState } from './types';
-import { onGuidanceRender, setGuidanceCosting, startGuidance, stopGuidance } from './guidance';
-import type { Costing } from './routing';
+import {
+  onGuidanceRender,
+  setGuidanceCosting,
+  setGuidanceQuietRoads,
+  startGuidance,
+  stopGuidance,
+} from './guidance';
+import { loadQuietRoads, quietRoadsApplies, saveQuietRoads, type Costing } from './routing';
 import { escapeHtml } from './html';
 import { isPointerDeviceNow } from './device';
 import { clientToContainerPoint } from './map-orientation';
@@ -673,6 +679,7 @@ export function addReverseGeocoding(
     '    <button type="button" class="geocode-bar__profile-btn" data-costing="bicycle" aria-pressed="false">Bike</button>' +
     '    <button type="button" class="geocode-bar__profile-btn" data-costing="pedestrian" aria-pressed="false">Walk</button>' +
     '  </div>' +
+    '  <button type="button" class="geocode-bar__quiet" aria-pressed="false" title="Prefer quieter roads with slower traffic over the fastest route (bike and walk)">Quiet roads</button>' +
     '  <button class="geocode-bar__nav" aria-label="Start navigation">Start</button>' +
     '  <button class="geocode-bar__copy" aria-label="Copy address">Copy</button>' +
     '  <span class="geocode-bar__addr"></span>' +
@@ -689,12 +696,21 @@ export function addReverseGeocoding(
     barProfile.querySelectorAll<HTMLButtonElement>('.geocode-bar__profile-btn'),
   );
 
+  const quietBtn = geocodeBar.querySelector<HTMLButtonElement>('.geocode-bar__quiet')!;
+  state.guidance.quietRoads = loadQuietRoads();
+
   function renderCosting(costing: Costing): void {
     for (const btn of profileButtons) {
       const isActive = btn.dataset['costing'] === costing;
       btn.classList.toggle('geocode-bar__profile-btn--active', isActive);
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     }
+    // Quiet roads only means something off the driving profile; keep the saved choice but grey it out.
+    const applies = quietRoadsApplies(costing);
+    quietBtn.disabled = !applies;
+    const pressed = applies && state.guidance.quietRoads;
+    quietBtn.classList.toggle('geocode-bar__quiet--active', pressed);
+    quietBtn.setAttribute('aria-pressed', pressed ? 'true' : 'false');
   }
 
   function setCosting(costing: Costing): void {
@@ -703,6 +719,16 @@ export function addReverseGeocoding(
       if (!updated) renderCosting(state.guidance.costing);
     });
   }
+
+  quietBtn.addEventListener('click', () => {
+    const next = !state.guidance.quietRoads;
+    void setGuidanceQuietRoads(state, map, next, showToast).then((updated) => {
+      if (updated) saveQuietRoads(next);
+      renderCosting(state.guidance.costing);
+    });
+    renderCosting(state.guidance.costing);
+  });
+  renderCosting(state.guidance.costing);
 
   barProfile.addEventListener('click', (e: MouseEvent) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.geocode-bar__profile-btn');

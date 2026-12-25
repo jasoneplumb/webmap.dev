@@ -35,9 +35,56 @@ export interface RouteRequest {
   signal?: AbortSignal;
   /** Unit system for Valhalla's instruction text. Defaults to the session locale. */
   units?: UnitSystem;
+  /** Prefer quiet roads over the fastest route. No effect for driving. See quietRoadsOptions(). */
+  quietRoads?: boolean;
 }
 
 export const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route' as const;
+
+export const QUIET_ROADS_STORAGE_KEY = 'webmap.quietRoads' as const;
+
+/** Quiet-roads preference applies to bike and walk; a driver cannot sidestep traffic by choosing a quieter road. */
+export function quietRoadsApplies(costing: Costing): boolean {
+  return costing !== 'auto';
+}
+
+/**
+ * Valhalla `costing_options` that bias a route away from fast traffic.
+ *
+ * Valhalla has no "avoid roads faster than N mph" filter, so this is a soft bias, not a hard cap:
+ *  - bicycle: `use_roads` 0.1 (0 = stay off roads shared with cars, 1 = indifferent) steers onto
+ *    cycleways and paths, and `use_living_streets` 1 favours low-speed residential streets.
+ *  - pedestrian: `use_living_streets` 1 favours low-speed streets over arterials.
+ * Returns undefined when the request should keep Valhalla's default (fastest) costing.
+ */
+export function quietRoadsOptions(
+  costing: Costing,
+  quietRoads: boolean,
+): Record<string, Record<string, number>> | undefined {
+  if (!quietRoads) return undefined;
+  switch (costing) {
+    case 'bicycle':
+      return { bicycle: { use_roads: 0.1, use_living_streets: 1 } };
+    case 'pedestrian':
+      return { pedestrian: { use_living_streets: 1 } };
+    case 'auto':
+      return undefined;
+  }
+}
+
+export function loadQuietRoads(): boolean {
+  try {
+    return localStorage.getItem(QUIET_ROADS_STORAGE_KEY) === '1';
+  } catch {
+    return false; // localStorage unavailable
+  }
+}
+
+export function saveQuietRoads(enabled: boolean): void {
+  try {
+    localStorage.setItem(QUIET_ROADS_STORAGE_KEY, enabled ? '1' : '0');
+  } catch { /* localStorage unavailable */ }
+}
 
 /**
  * Decode Valhalla's polyline6 (precision 6 — twice the resolution of standard Google polyline5).
@@ -102,12 +149,14 @@ export async function fetchRoute(req: RouteRequest): Promise<Route> {
     throw new Error('Routing failed: invalid coordinates');
   }
   const system = req.units ?? unitSystem();
+  const costingOptions = quietRoadsOptions(req.costing, req.quietRoads ?? false);
   const body = {
     locations: [
       { lat: req.start.lat, lon: req.start.lng },
       { lat: req.dest.lat, lon: req.dest.lng },
     ],
     costing: req.costing,
+    ...(costingOptions ? { costing_options: costingOptions } : {}),
     directions_options: { units: valhallaUnits(system) },
   };
   let res: Response;
