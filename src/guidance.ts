@@ -35,7 +35,7 @@ export function setGuidanceBannerTapHandler(handler: () => void): void {
 import L from 'leaflet';
 import type { AppState } from './types';
 import type { Costing, Route } from './routing';
-import { fetchRoute } from './routing';
+import { fetchRoute, quietRoadsApplies } from './routing';
 import { haversineDistance, pointToSegmentMeters, routeProgress, splitRoute } from './geo';
 import { formatDistance } from './units';
 import { showAlertDialog } from './dialog';
@@ -274,6 +274,9 @@ export function renderGuidanceDashboard(state: AppState): string {
     `<span>ETA ${escapeHtml(etaStr)}</span>` +
     '<span class="guidance-row__sep">·</span>' +
     `<span class="guidance-mode-chip">${escapeHtml(g.costing)}</span>` +
+    (g.quietRoads && quietRoadsApplies(g.costing)
+      ? '<span class="guidance-mode-chip">quiet</span>'
+      : '') +
     '</div>';
 }
 
@@ -305,6 +308,7 @@ export async function startGuidance(
       start: state.youAreHereLocation,
       dest: L.latLng(dest.lat, dest.lng),
       costing: state.guidance.costing,
+      quietRoads: state.guidance.quietRoads,
       signal: ac.signal,
     });
     if (state.guidance.recalcInFlight !== ac) return; // newer fetch supersedes
@@ -320,16 +324,59 @@ export async function startGuidance(
   }
 }
 
-export async function setGuidanceCosting(
+export function setGuidanceCosting(
   state: AppState,
   map: L.Map,
   costing: Costing,
   showToast?: (msg: string, durationMs?: number) => void,
 ): Promise<boolean> {
-  if (state.guidance.costing === costing) return true;
+  const previous = state.guidance.costing;
+  return changeRoutingPreference(
+    state, map, previous !== costing,
+    () => { state.guidance.costing = costing; },
+    () => { state.guidance.costing = previous; },
+    "Couldn't change route type",
+    'Enable location to update route type',
+    showToast,
+  );
+}
 
-  const previousCosting = state.guidance.costing;
-  state.guidance.costing = costing;
+/** Switch the quiet-roads preference; re-routes immediately when a route is active. */
+export function setGuidanceQuietRoads(
+  state: AppState,
+  map: L.Map,
+  quietRoads: boolean,
+  showToast?: (msg: string, durationMs?: number) => void,
+): Promise<boolean> {
+  const previous = state.guidance.quietRoads;
+  return changeRoutingPreference(
+    state, map, previous !== quietRoads,
+    () => { state.guidance.quietRoads = quietRoads; },
+    () => { state.guidance.quietRoads = previous; },
+    "Couldn't change route preference",
+    'Enable location to update route',
+    showToast,
+  );
+}
+
+/**
+ * Apply a routing preference (costing, quiet roads) and, when a route is already active,
+ * fetch a replacement for the current destination. On failure the preference is reverted so
+ * the UI and the displayed route stay consistent. Resolves false when the change did not land.
+ */
+async function changeRoutingPreference(
+  state: AppState,
+  map: L.Map,
+  changed: boolean,
+  apply: () => void,
+  revert: () => void,
+  errorTitle: string,
+  noLocationMsg: string,
+  showToast?: (msg: string, durationMs?: number) => void,
+): Promise<boolean> {
+  if (!changed) return true;
+
+  apply();
 
   const shouldReroute =
     state.guidance.status === 'routing' ||
@@ -345,7 +392,7 @@ export async function setGuidanceCosting(
   const here = state.youAreHereLocation;
   if (!dest || !here) {
     render();
-    showToast?.('Enable location to update route type', 3000);
+    showToast?.(noLocationMsg, 3000);
     return true;
   }
 
@@ -363,7 +410,8 @@ export async function setGuidanceCosting(
     const route = await fetchRoute({
       start: here,
       dest: L.latLng(dest.lat, dest.lng),
-      costing,
+      costing: state.guidance.costing,
+      quietRoads: state.guidance.quietRoads,
       signal: ac.signal,
     });
     if (state.guidance.recalcInFlight !== ac) return false;
@@ -373,10 +421,10 @@ export async function setGuidanceCosting(
   } catch (err: unknown) {
     if (err instanceof Error && err.name === 'AbortError') return false;
     if (state.guidance.recalcInFlight === ac) state.guidance.recalcInFlight = null;
-    state.guidance.costing = previousCosting;
+    revert();
     applyRouteStyle(state);
     render();
-    showRoutingError(err, "Couldn't change route type");
+    showRoutingError(err, errorTitle);
     return false;
   }
 }
@@ -569,6 +617,7 @@ function maybeRecalc(state: AppState, map: L.Map): void {
     start: here,
     dest: L.latLng(dest.lat, dest.lng),
     costing: state.guidance.costing,
+    quietRoads: state.guidance.quietRoads,
     signal: ac.signal,
   })
     .then((route) => {
