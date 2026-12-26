@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import L from 'leaflet';
-import { decodePolyline6, fetchRoute, VALHALLA_URL } from './routing';
+import {
+  decodePolyline6, fetchRoute, loadLowTraffic, lowTrafficApplies, saveLowTraffic, LOW_TRAFFIC_STORAGE_KEY,
+  VALHALLA_URL,
+} from './routing';
 
 // Encode a list of [lat, lng] pairs to polyline6 — used to generate round-trip
 // fixtures for the decoder. Mirrors the algorithm Valhalla uses.
@@ -28,6 +31,24 @@ function encodePolyline6(coords: Array<[number, number]>): string {
   }
   return out;
 }
+
+describe('loadLowTraffic', () => {
+  beforeEach(() => localStorage.removeItem(LOW_TRAFFIC_STORAGE_KEY));
+
+  it('is on by default', () => {
+    expect(loadLowTraffic()).toBe(true);
+  });
+
+  it('keeps an explicit off', () => {
+    saveLowTraffic(false);
+    expect(loadLowTraffic()).toBe(false);
+  });
+
+  it('keeps an explicit on', () => {
+    saveLowTraffic(true);
+    expect(loadLowTraffic()).toBe(true);
+  });
+});
 
 describe('decodePolyline6', () => {
   it('decodes a known three-point fixture', () => {
@@ -139,28 +160,33 @@ describe('fetchRoute', () => {
     }
   });
 
-  it.each([
-    ['bicycle', { bicycle: { use_roads: 0.1, use_living_streets: 1 } }],
-    ['pedestrian', { pedestrian: { use_living_streets: 1 } }],
-  ] as const)('sends quiet-roads costing_options for %s', async (costing, expected) => {
+  it('sends low-traffic costing_options for bicycle', async () => {
     mockOk(emptyTrip());
     await fetchRoute({
-      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing, quietRoads: true, units: 'metric',
+      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing: 'bicycle', lowTraffic: true, units: 'metric',
     });
     const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
-    expect(body.costing).toBe(costing);
-    expect(body.costing_options).toEqual(expected);
+    expect(body.costing).toBe('bicycle');
+    expect(body.costing_options).toEqual({ bicycle: { use_roads: 0, use_living_streets: 1 } });
   });
 
-  it('ignores quietRoads when driving', async () => {
+  // Walking: every Valhalla option that moves a route off roads also pulls it off trails
+  // (measured on 26 routes; see lowTrafficOptions()), so the preference is bike-only.
+  it.each(['auto', 'pedestrian'] as const)('ignores lowTraffic when costing is %s', async (costing) => {
     mockOk(emptyTrip());
     await fetchRoute({
-      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing: 'auto', quietRoads: true, units: 'metric',
+      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing, lowTraffic: true, units: 'metric',
     });
     const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
     expect(body).not.toHaveProperty('costing_options');
+  });
+
+  it('applies the low-traffic preference to bike only', () => {
+    expect(lowTrafficApplies('bicycle')).toBe(true);
+    expect(lowTrafficApplies('pedestrian')).toBe(false);
+    expect(lowTrafficApplies('auto')).toBe(false);
   });
 
   it('requests miles from Valhalla and converts lengths when units=imperial', async () => {

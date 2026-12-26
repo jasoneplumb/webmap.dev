@@ -35,54 +35,69 @@ export interface RouteRequest {
   signal?: AbortSignal;
   /** Unit system for Valhalla's instruction text. Defaults to the session locale. */
   units?: UnitSystem;
-  /** Prefer quiet roads over the fastest route. No effect for driving. See quietRoadsOptions(). */
-  quietRoads?: boolean;
+  /** Prefer low-traffic roads over the fastest route. Bike only; no effect for driving or walking. See lowTrafficOptions(). */
+  lowTraffic?: boolean;
 }
 
 export const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route' as const;
 
-export const QUIET_ROADS_STORAGE_KEY = 'webmap.quietRoads' as const;
+// The value keeps the feature's first name ("Quiet roads") so a choice already saved in a browser survives the rename.
+export const LOW_TRAFFIC_STORAGE_KEY = 'webmap.quietRoads' as const;
 
-/** Quiet-roads preference applies to bike and walk; a driver cannot sidestep traffic by choosing a quieter road. */
-export function quietRoadsApplies(costing: Costing): boolean {
-  return costing !== 'auto';
+/**
+ * The low-traffic preference applies to bike only. A driver cannot sidestep traffic by choosing a
+ * quieter road, and for walkers every Valhalla option that moves routes off roads also pulls them
+ * off trails (see lowTrafficOptions()).
+ */
+export function lowTrafficApplies(costing: Costing): boolean {
+  return costing === 'bicycle';
 }
 
 /**
  * Valhalla `costing_options` that bias a route away from fast traffic.
  *
  * Valhalla has no "avoid roads faster than N mph" filter, so this is a soft bias, not a hard cap:
- *  - bicycle: `use_roads` 0.1 (0 = stay off roads shared with cars, 1 = indifferent) steers onto
+ *  - bicycle: `use_roads` 0 (0 = stay off roads shared with cars, 1 = indifferent) steers onto
  *    cycleways and paths, and `use_living_streets` 1 favours low-speed residential streets.
- *  - pedestrian: `use_living_streets` 1 favours low-speed streets over arterials.
+ *    `use_roads` 0 is the floor and no other bicycle option changed more routes. Across 26 routes in
+ *    trail-heavy areas it lost no trail type on any route; cycleway share rose from 44% to 48%.
+ *    Where there is no cycling infrastructure it does not produce long detours: on 16 suburban and
+ *    rural US routes 10 were unchanged, the mean was +2.4% length (+1.7% at 0.1) and the largest was
+ *    +23% (Cheyenne, WY), which 0.1 gives identically, so the floor is not what causes it.
+ *  - pedestrian: no bias. Valhalla has no setting that penalises busy roads for walkers; the only
+ *    levers (`walkway_factor`, `sidewalk_factor`) favour footways over shared-use trails, so any
+ *    effect costs trails. Across 26 routes in trail-heavy areas `walkway_factor` 0.7 cut road
+ *    walking by 13.6 points on average but lost a trail type (>= 5 points) on 5 routes, e.g. Chicago
+ *    lakefront path 84% -> 28%; 0.9 still lost 3 and barely changed routes, and `sidewalk_factor`
+ *    below 1 was worse (Springwater, OR trail share 35% -> 5%).
  * Returns undefined when the request should keep Valhalla's default (fastest) costing.
  */
-export function quietRoadsOptions(
+export function lowTrafficOptions(
   costing: Costing,
-  quietRoads: boolean,
+  lowTraffic: boolean,
 ): Record<string, Record<string, number>> | undefined {
-  if (!quietRoads) return undefined;
+  if (!lowTraffic) return undefined;
   switch (costing) {
     case 'bicycle':
-      return { bicycle: { use_roads: 0.1, use_living_streets: 1 } };
+      return { bicycle: { use_roads: 0, use_living_streets: 1 } };
     case 'pedestrian':
-      return { pedestrian: { use_living_streets: 1 } };
     case 'auto':
       return undefined;
   }
 }
 
-export function loadQuietRoads(): boolean {
+export function loadLowTraffic(): boolean {
   try {
-    return localStorage.getItem(QUIET_ROADS_STORAGE_KEY) === '1';
+    // On unless the user turned it off: only an explicit '0' disables it.
+    return localStorage.getItem(LOW_TRAFFIC_STORAGE_KEY) !== '0';
   } catch {
-    return false; // localStorage unavailable
+    return true; // localStorage unavailable: keep the default
   }
 }
 
-export function saveQuietRoads(enabled: boolean): void {
+export function saveLowTraffic(enabled: boolean): void {
   try {
-    localStorage.setItem(QUIET_ROADS_STORAGE_KEY, enabled ? '1' : '0');
+    localStorage.setItem(LOW_TRAFFIC_STORAGE_KEY, enabled ? '1' : '0');
   } catch { /* localStorage unavailable */ }
 }
 
@@ -149,7 +164,7 @@ export async function fetchRoute(req: RouteRequest): Promise<Route> {
     throw new Error('Routing failed: invalid coordinates');
   }
   const system = req.units ?? unitSystem();
-  const costingOptions = quietRoadsOptions(req.costing, req.quietRoads ?? false);
+  const costingOptions = lowTrafficOptions(req.costing, req.lowTraffic ?? false);
   const body = {
     locations: [
       { lat: req.start.lat, lon: req.start.lng },

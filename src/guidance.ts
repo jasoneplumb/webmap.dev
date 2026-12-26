@@ -35,7 +35,7 @@ export function setGuidanceBannerTapHandler(handler: () => void): void {
 import L from 'leaflet';
 import type { AppState } from './types';
 import type { Costing, Route } from './routing';
-import { fetchRoute, quietRoadsApplies } from './routing';
+import { fetchRoute, lowTrafficApplies } from './routing';
 import { haversineDistance, pointToSegmentMeters, routeProgress, splitRoute } from './geo';
 import { formatDistance } from './units';
 import { showAlertDialog } from './dialog';
@@ -274,8 +274,8 @@ export function renderGuidanceDashboard(state: AppState): string {
     `<span>ETA ${escapeHtml(etaStr)}</span>` +
     '<span class="guidance-row__sep">·</span>' +
     `<span class="guidance-mode-chip">${escapeHtml(g.costing)}</span>` +
-    (g.quietRoads && quietRoadsApplies(g.costing)
-      ? '<span class="guidance-mode-chip">quiet</span>'
+    (g.lowTraffic && lowTrafficApplies(g.costing)
+      ? '<span class="guidance-mode-chip">low traffic</span>'
       : '') +
     '</div>';
 }
@@ -308,7 +308,7 @@ export async function startGuidance(
       start: state.youAreHereLocation,
       dest: L.latLng(dest.lat, dest.lng),
       costing: state.guidance.costing,
-      quietRoads: state.guidance.quietRoads,
+      lowTraffic: state.guidance.lowTraffic,
       signal: ac.signal,
     });
     if (state.guidance.recalcInFlight !== ac) return; // newer fetch supersedes
@@ -341,18 +341,18 @@ export function setGuidanceCosting(
   );
 }
 
-/** Switch the quiet-roads preference; re-routes immediately when a route is active. */
-export function setGuidanceQuietRoads(
+/** Switch the low-traffic preference; re-routes immediately when a route is active. */
+export function setGuidanceLowTraffic(
   state: AppState,
   map: L.Map,
-  quietRoads: boolean,
+  lowTraffic: boolean,
   showToast?: (msg: string, durationMs?: number) => void,
 ): Promise<boolean> {
-  const previous = state.guidance.quietRoads;
+  const previous = state.guidance.lowTraffic;
   return changeRoutingPreference(
-    state, map, previous !== quietRoads,
-    () => { state.guidance.quietRoads = quietRoads; },
-    () => { state.guidance.quietRoads = previous; },
+    state, map, previous !== lowTraffic,
+    () => { state.guidance.lowTraffic = lowTraffic; },
+    () => { state.guidance.lowTraffic = previous; },
     "Couldn't change route preference",
     'Enable location to update route',
     showToast,
@@ -360,7 +360,7 @@ export function setGuidanceQuietRoads(
 }
 
 /**
- * Apply a routing preference (costing, quiet roads) and, when a route is already active,
+ * Apply a routing preference (costing, low-traffic roads) and, when a route is already active,
  * fetch a replacement for the current destination. On failure the preference is reverted so
  * the UI and the displayed route stay consistent. Resolves false when the change did not land.
  */
@@ -411,7 +411,7 @@ async function changeRoutingPreference(
       start: here,
       dest: L.latLng(dest.lat, dest.lng),
       costing: state.guidance.costing,
-      quietRoads: state.guidance.quietRoads,
+      lowTraffic: state.guidance.lowTraffic,
       signal: ac.signal,
     });
     if (state.guidance.recalcInFlight !== ac) return false;
@@ -617,7 +617,7 @@ function maybeRecalc(state: AppState, map: L.Map): void {
     start: here,
     dest: L.latLng(dest.lat, dest.lng),
     costing: state.guidance.costing,
-    quietRoads: state.guidance.quietRoads,
+    lowTraffic: state.guidance.lowTraffic,
     signal: ac.signal,
   })
     .then((route) => {

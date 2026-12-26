@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import L from 'leaflet';
-import { guidanceAnnouncement, setGuidanceCosting, setGuidanceQuietRoads, updateGuidance, stopGuidance } from './guidance';
+import { guidanceAnnouncement, setGuidanceCosting, setGuidanceLowTraffic, updateGuidance, stopGuidance } from './guidance';
 import { createInitialState } from './types';
 import type { AppState } from './types';
 import type { Route, RouteStep } from './routing';
@@ -285,25 +285,27 @@ describe('setGuidanceCosting', () => {
   });
 });
 
-describe('setGuidanceQuietRoads', () => {
+describe('setGuidanceLowTraffic', () => {
   it('updates the preference while idle without fetching a route', async () => {
     const state = createInitialState();
+    state.guidance.lowTraffic = false; // the default is on; start from off so the toggle is a change
     const fetchMock = mockRouteFetch();
 
-    await expect(setGuidanceQuietRoads(state, makeMap(), true)).resolves.toBe(true);
+    await expect(setGuidanceLowTraffic(state, makeMap(), true)).resolves.toBe(true);
 
-    expect(state.guidance.quietRoads).toBe(true);
+    expect(state.guidance.lowTraffic).toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('fetches a quiet replacement route while guiding', async () => {
+  it('fetches a low-traffic replacement route while guiding', async () => {
     const state = createInitialState();
+    state.guidance.lowTraffic = false; // the default is on; start from off so the toggle is a change
     const fetchMock = mockRouteFetch();
     state.youAreHereLocation = L.latLng(40, -74);
     state.guidance.costing = 'bicycle';
     setGuiding(state, makeRoute([[40, -74], [40, -73.99]]), { lat: 40, lng: -73.99, label: 'X' });
 
-    await expect(setGuidanceQuietRoads(state, makeMap(), true)).resolves.toBe(true);
+    await expect(setGuidanceLowTraffic(state, makeMap(), true)).resolves.toBe(true);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
@@ -311,19 +313,20 @@ describe('setGuidanceQuietRoads', () => {
       costing_options?: unknown;
     };
     expect(body.costing).toBe('bicycle');
-    expect(body.costing_options).toEqual({ bicycle: { use_roads: 0.1, use_living_streets: 1 } });
+    expect(body.costing_options).toEqual({ bicycle: { use_roads: 0, use_living_streets: 1 } });
   });
 
   it('reverts the preference when the replacement route fails', async () => {
     const state = createInitialState();
+    state.guidance.lowTraffic = false; // the default is on; start from off so the toggle is a change
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     state.youAreHereLocation = L.latLng(40, -74);
-    state.guidance.costing = 'pedestrian';
+    state.guidance.costing = 'bicycle';
     setGuiding(state, makeRoute([[40, -74], [40, -73.99]]), { lat: 40, lng: -73.99, label: 'X' });
 
-    await expect(setGuidanceQuietRoads(state, makeMap(), true, () => {})).resolves.toBe(false);
+    await expect(setGuidanceLowTraffic(state, makeMap(), true, () => {})).resolves.toBe(false);
 
-    expect(state.guidance.quietRoads).toBe(false);
+    expect(state.guidance.lowTraffic).toBe(false);
   });
 });
 
