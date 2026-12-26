@@ -55,13 +55,14 @@ export function lowTrafficApplies(costing: Costing): boolean {
  * Valhalla has no "avoid roads faster than N mph" filter, so this is a soft bias, not a hard cap:
  *  - bicycle: `use_roads` 0 (0 = stay off roads shared with cars, 1 = indifferent) steers onto
  *    cycleways and paths, and `use_living_streets` 1 favours low-speed residential streets.
- *  - pedestrian: Valhalla has no setting that penalises busy roads, so the bias is toward
- *    footpaths and sidewalks: `walkway_factor` and `sidewalk_factor` 0.1 (the minimum; below 1 = favoured),
- *    plus `use_living_streets` 1. `use_living_streets` alone changed almost no city routes.
- *    Measured against the FOSSGIS server on 10 city routes, these values changed every walking
- *    route (+3-27% length; 0.5 changed them too but only +0-2%). `use_roads` 0 is the floor for
- *    bicycle and changed 2 of 10; `use_trails`, `use_hills`, `avoid_bad_surfaces` and
- *    `bicycle_type` Hybrid changed nothing more, and Mountain added one route at +4.7% length.
+ *    `use_roads` 0 is the floor and keeps trails; no other bicycle option changed more routes.
+ *  - pedestrian: Valhalla has no setting that penalises busy roads, so the bias is toward footways:
+ *    `walkway_factor` 0.7 (below 1 = favoured) plus `use_living_streets` 1. `sidewalk_factor` is
+ *    deliberately left alone: any value below 1 pulls routes onto sidewalks and off trails
+ *    (Springwater, OR: trail share 35% -> 5%; Burke-Gilman, WA: 19% -> 0%), and a `walkway_factor`
+ *    of 0.5 or lower also lost the Burke-Gilman trail. 0.7 keeps both trails and still moves walkers
+ *    off roads (downtown Seattle 85% -> 42% road; Minneapolis lakes 28% -> 2%).
+ *    Measured against the FOSSGIS server; `use_living_streets` alone changed almost no routes.
  * Returns undefined when the request should keep Valhalla's default (fastest) costing.
  */
 export function lowTrafficOptions(
@@ -74,7 +75,7 @@ export function lowTrafficOptions(
       return { bicycle: { use_roads: 0, use_living_streets: 1 } };
     case 'pedestrian':
       return {
-        pedestrian: { use_living_streets: 1, walkway_factor: 0.1, sidewalk_factor: 0.1 },
+        pedestrian: { use_living_streets: 1, walkway_factor: 0.7 },
       };
     case 'auto':
       return undefined;
