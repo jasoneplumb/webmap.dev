@@ -61,6 +61,9 @@ export function lowTrafficApplies(costing: Costing): boolean {
  *    cycleways and paths, and `use_living_streets` 1 favours low-speed residential streets.
  *    `use_roads` 0 is the floor and no other bicycle option changed more routes. Across 26 routes in
  *    trail-heavy areas it lost no trail type on any route; cycleway share rose from 44% to 48%.
+ *    Where there is no cycling infrastructure it does not produce long detours: on 16 suburban and
+ *    rural US routes 10 were unchanged, the mean was +2.4% length (+1.7% at 0.1) and the largest was
+ *    +23% (Cheyenne, WY), which 0.1 gives identically, so the floor is not what causes it.
  *  - pedestrian: no bias. Valhalla has no setting that penalises busy roads for walkers; the only
  *    levers (`walkway_factor`, `sidewalk_factor`) favour footways over shared-use trails, so any
  *    effect costs trails. Across 26 routes in trail-heavy areas `walkway_factor` 0.7 cut road
