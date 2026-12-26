@@ -1,10 +1,21 @@
 # Changelog
 
-## Unreleased
+## v0.58.0 (2026-12-26)
+
+Navigation now starts on Bike with a Low traffic option that steers bike routes toward cycleways and low-traffic streets.
+
+### Added
+
+- **A Low traffic option for bike routes.** The toggle sits beside Drive, Bike and Walk in the search sheet and is on by default. It sends Valhalla `use_roads` 0 and `use_living_streets` 1, a soft preference for cycleways, paths and low-speed streets, not a speed limit. Across 26 routes in trail-heavy areas it lost no trail type, and on 16 suburban and rural routes the mean change was +2.4% in length. While a route is active a "low traffic" chip shows in the guidance banner. Your choice is saved in the browser (#392, #393, #394, #395)
+
+### Changed
+
+- **Navigation starts on Bike instead of Drive.** The sheet opens with Bike selected and Low traffic on. Pick Drive or Walk to change it; the Low traffic button is greyed out for both, because Valhalla has no setting that moves walking routes off roads without also pulling them off trails (#395)
 
 ### Internal
 
-- **The README starts with a thumbnail of the app that links to the full-size photo.** The 640 px thumbnail is generated from `docs/images/webmap.jpg` by `npm run thumb`, so the README does not make every visitor download the 9.6 MB original (#390)
+- **The README starts with a thumbnail of the app that links to the full-size photo.** The 640 px thumbnail is generated from `docs/images/webmap.jpg` by `npm run thumb`, so the README does not make every visitor download the 9.6 MB original (#390, #391)
+- Bumped vite from 8.3.5 to 8.4.4 (#387)
 
 ## v0.57.0 (2026-12-20)
 
