@@ -675,8 +675,8 @@ export function addReverseGeocoding(
     '</div>' +
     '<div class="geocode-bar__body">' +
     '  <div class="geocode-bar__profile" role="group" aria-label="Navigation type">' +
-    '    <button type="button" class="geocode-bar__profile-btn geocode-bar__profile-btn--active" data-costing="auto" aria-pressed="true">Drive</button>' +
-    '    <button type="button" class="geocode-bar__profile-btn" data-costing="bicycle" aria-pressed="false">Bike</button>' +
+    '    <button type="button" class="geocode-bar__profile-btn" data-costing="auto" aria-pressed="false">Drive</button>' +
+    '    <button type="button" class="geocode-bar__profile-btn geocode-bar__profile-btn--active" data-costing="bicycle" aria-pressed="true">Bike</button>' +
     '    <button type="button" class="geocode-bar__profile-btn" data-costing="pedestrian" aria-pressed="false">Walk</button>' +
     '  </div>' +
     '  <button type="button" class="geocode-bar__quiet" aria-pressed="false" title="Prefer paths and low-traffic streets over the fastest route (bike and walk). A soft preference, not a speed limit.">Quiet roads</button>' +

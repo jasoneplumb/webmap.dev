@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import L from 'leaflet';
-import { decodePolyline6, fetchRoute, VALHALLA_URL } from './routing';
+import {
+  decodePolyline6, fetchRoute, loadQuietRoads, saveQuietRoads, QUIET_ROADS_STORAGE_KEY, VALHALLA_URL,
+} from './routing';
 
 // Encode a list of [lat, lng] pairs to polyline6 — used to generate round-trip
 // fixtures for the decoder. Mirrors the algorithm Valhalla uses.
@@ -28,6 +30,24 @@ function encodePolyline6(coords: Array<[number, number]>): string {
   }
   return out;
 }
+
+describe('loadQuietRoads', () => {
+  beforeEach(() => localStorage.removeItem(QUIET_ROADS_STORAGE_KEY));
+
+  it('is on by default', () => {
+    expect(loadQuietRoads()).toBe(true);
+  });
+
+  it('keeps an explicit off', () => {
+    saveQuietRoads(false);
+    expect(loadQuietRoads()).toBe(false);
+  });
+
+  it('keeps an explicit on', () => {
+    saveQuietRoads(true);
+    expect(loadQuietRoads()).toBe(true);
+  });
+});
 
 describe('decodePolyline6', () => {
   it('decodes a known three-point fixture', () => {
@@ -141,7 +161,7 @@ describe('fetchRoute', () => {
 
   it.each([
     ['bicycle', { bicycle: { use_roads: 0, use_living_streets: 1 } }],
-    ['pedestrian', { pedestrian: { use_living_streets: 1, walkway_factor: 0.5, sidewalk_factor: 0.5 } }],
+    ['pedestrian', { pedestrian: { use_living_streets: 1, walkway_factor: 0.1, sidewalk_factor: 0.1 } }],
   ] as const)('sends quiet-roads costing_options for %s', async (costing, expected) => {
     mockOk(emptyTrip());
     await fetchRoute({

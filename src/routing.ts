@@ -55,10 +55,12 @@ export function quietRoadsApplies(costing: Costing): boolean {
  *  - bicycle: `use_roads` 0 (0 = stay off roads shared with cars, 1 = indifferent) steers onto
  *    cycleways and paths, and `use_living_streets` 1 favours low-speed residential streets.
  *  - pedestrian: Valhalla has no setting that penalises busy roads, so the bias is toward
- *    footpaths and sidewalks: `walkway_factor` and `sidewalk_factor` 0.5 (below 1 = favoured),
+ *    footpaths and sidewalks: `walkway_factor` and `sidewalk_factor` 0.1 (the minimum; below 1 = favoured),
  *    plus `use_living_streets` 1. `use_living_streets` alone changed almost no city routes.
- *    Measured against the FOSSGIS server, these values changed every sampled walking route
- *    (+0-2% length); the earlier `use_roads` 0.1 changed one of five bicycle routes.
+ *    Measured against the FOSSGIS server on 10 city routes, these values changed every walking
+ *    route (+3-27% length; 0.5 changed them too but only +0-2%). `use_roads` 0 is the floor for
+ *    bicycle and changed 2 of 10; `use_trails`, `use_hills`, `avoid_bad_surfaces` and
+ *    `bicycle_type` Hybrid changed nothing more, and Mountain added one route at +4.7% length.
  * Returns undefined when the request should keep Valhalla's default (fastest) costing.
  */
 export function quietRoadsOptions(
@@ -71,7 +73,7 @@ export function quietRoadsOptions(
       return { bicycle: { use_roads: 0, use_living_streets: 1 } };
     case 'pedestrian':
       return {
-        pedestrian: { use_living_streets: 1, walkway_factor: 0.5, sidewalk_factor: 0.5 },
+        pedestrian: { use_living_streets: 1, walkway_factor: 0.1, sidewalk_factor: 0.1 },
       };
     case 'auto':
       return undefined;
@@ -80,9 +82,10 @@ export function quietRoadsOptions(
 
 export function loadQuietRoads(): boolean {
   try {
-    return localStorage.getItem(QUIET_ROADS_STORAGE_KEY) === '1';
+    // On unless the user turned it off: only an explicit '0' disables it.
+    return localStorage.getItem(QUIET_ROADS_STORAGE_KEY) !== '0';
   } catch {
-    return false; // localStorage unavailable
+    return true; // localStorage unavailable: keep the default
   }
 }
 

@@ -288,6 +288,7 @@ describe('setGuidanceCosting', () => {
 describe('setGuidanceQuietRoads', () => {
   it('updates the preference while idle without fetching a route', async () => {
     const state = createInitialState();
+    state.guidance.quietRoads = false; // the default is on; start from off so the toggle is a change
     const fetchMock = mockRouteFetch();
 
     await expect(setGuidanceQuietRoads(state, makeMap(), true)).resolves.toBe(true);
@@ -298,6 +299,7 @@ describe('setGuidanceQuietRoads', () => {
 
   it('fetches a quiet replacement route while guiding', async () => {
     const state = createInitialState();
+    state.guidance.quietRoads = false; // the default is on; start from off so the toggle is a change
     const fetchMock = mockRouteFetch();
     state.youAreHereLocation = L.latLng(40, -74);
     state.guidance.costing = 'bicycle';
@@ -316,6 +318,7 @@ describe('setGuidanceQuietRoads', () => {
 
   it('reverts the preference when the replacement route fails', async () => {
     const state = createInitialState();
+    state.guidance.quietRoads = false; // the default is on; start from off so the toggle is a change
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     state.youAreHereLocation = L.latLng(40, -74);
     state.guidance.costing = 'pedestrian';
