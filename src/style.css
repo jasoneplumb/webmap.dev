@@ -727,7 +727,7 @@ body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
 .geocode-bar--peek .geocode-bar__handle,
 .geocode-bar--peek .geocode-bar__profile,
 .geocode-bar--peek .geocode-bar__profile-btn,
-.geocode-bar--peek .geocode-bar__quiet,
+.geocode-bar--peek .geocode-bar__low-traffic,
 .geocode-bar--peek .geocode-bar__nav,
 .geocode-bar--peek .geocode-bar__copy,
 .geocode-bar--peek .geocode-bar__close,
@@ -804,8 +804,8 @@ body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
   color: #fff;
 }
 
-/* Quiet-roads toggle: a pill matching the profile group's outline; filled when on */
-.geocode-bar__quiet {
+/* Low-traffic toggle: a pill matching the profile group's outline; filled when on */
+.geocode-bar__low-traffic {
   flex: none;
   border: 1px solid #d1d5db;
   border-radius: 6px;
@@ -818,13 +818,13 @@ body.map-rotated .geocoder-control-suggestions { max-height: 40vh !important; }
   white-space: nowrap;
 }
 
-.geocode-bar__quiet--active {
+.geocode-bar__low-traffic--active {
   background: #111827;
   border-color: #111827;
   color: #fff;
 }
 
-.geocode-bar__quiet:disabled {
+.geocode-bar__low-traffic:disabled {
   opacity: 0.45;
   cursor: default;
 }

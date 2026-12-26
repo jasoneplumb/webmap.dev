@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import L from 'leaflet';
 import {
-  decodePolyline6, fetchRoute, loadQuietRoads, saveQuietRoads, QUIET_ROADS_STORAGE_KEY, VALHALLA_URL,
+  decodePolyline6, fetchRoute, loadLowTraffic, saveLowTraffic, LOW_TRAFFIC_STORAGE_KEY, VALHALLA_URL,
 } from './routing';
 
 // Encode a list of [lat, lng] pairs to polyline6 — used to generate round-trip
@@ -31,21 +31,21 @@ function encodePolyline6(coords: Array<[number, number]>): string {
   return out;
 }
 
-describe('loadQuietRoads', () => {
-  beforeEach(() => localStorage.removeItem(QUIET_ROADS_STORAGE_KEY));
+describe('loadLowTraffic', () => {
+  beforeEach(() => localStorage.removeItem(LOW_TRAFFIC_STORAGE_KEY));
 
   it('is on by default', () => {
-    expect(loadQuietRoads()).toBe(true);
+    expect(loadLowTraffic()).toBe(true);
   });
 
   it('keeps an explicit off', () => {
-    saveQuietRoads(false);
-    expect(loadQuietRoads()).toBe(false);
+    saveLowTraffic(false);
+    expect(loadLowTraffic()).toBe(false);
   });
 
   it('keeps an explicit on', () => {
-    saveQuietRoads(true);
-    expect(loadQuietRoads()).toBe(true);
+    saveLowTraffic(true);
+    expect(loadLowTraffic()).toBe(true);
   });
 });
 
@@ -162,10 +162,10 @@ describe('fetchRoute', () => {
   it.each([
     ['bicycle', { bicycle: { use_roads: 0, use_living_streets: 1 } }],
     ['pedestrian', { pedestrian: { use_living_streets: 1, walkway_factor: 0.1, sidewalk_factor: 0.1 } }],
-  ] as const)('sends quiet-roads costing_options for %s', async (costing, expected) => {
+  ] as const)('sends low-traffic costing_options for %s', async (costing, expected) => {
     mockOk(emptyTrip());
     await fetchRoute({
-      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing, quietRoads: true, units: 'metric',
+      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing, lowTraffic: true, units: 'metric',
     });
     const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
@@ -173,10 +173,10 @@ describe('fetchRoute', () => {
     expect(body.costing_options).toEqual(expected);
   });
 
-  it('ignores quietRoads when driving', async () => {
+  it('ignores lowTraffic when driving', async () => {
     mockOk(emptyTrip());
     await fetchRoute({
-      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing: 'auto', quietRoads: true, units: 'metric',
+      start: L.latLng(40, -74), dest: L.latLng(40.1, -73.9), costing: 'auto', lowTraffic: true, units: 'metric',
     });
     const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);

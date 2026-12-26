@@ -35,16 +35,17 @@ export interface RouteRequest {
   signal?: AbortSignal;
   /** Unit system for Valhalla's instruction text. Defaults to the session locale. */
   units?: UnitSystem;
-  /** Prefer quiet roads over the fastest route. No effect for driving. See quietRoadsOptions(). */
-  quietRoads?: boolean;
+  /** Prefer low-traffic roads over the fastest route. No effect for driving. See lowTrafficOptions(). */
+  lowTraffic?: boolean;
 }
 
 export const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route' as const;
 
-export const QUIET_ROADS_STORAGE_KEY = 'webmap.quietRoads' as const;
+// The value keeps the feature's first name ("Quiet roads") so a choice already saved in a browser survives the rename.
+export const LOW_TRAFFIC_STORAGE_KEY = 'webmap.quietRoads' as const;
 
-/** Quiet-roads preference applies to bike and walk; a driver cannot sidestep traffic by choosing a quieter road. */
-export function quietRoadsApplies(costing: Costing): boolean {
+/** The low-traffic preference applies to bike and walk; a driver cannot sidestep traffic by choosing a quieter road. */
+export function lowTrafficApplies(costing: Costing): boolean {
   return costing !== 'auto';
 }
 
@@ -63,11 +64,11 @@ export function quietRoadsApplies(costing: Costing): boolean {
  *    `bicycle_type` Hybrid changed nothing more, and Mountain added one route at +4.7% length.
  * Returns undefined when the request should keep Valhalla's default (fastest) costing.
  */
-export function quietRoadsOptions(
+export function lowTrafficOptions(
   costing: Costing,
-  quietRoads: boolean,
+  lowTraffic: boolean,
 ): Record<string, Record<string, number>> | undefined {
-  if (!quietRoads) return undefined;
+  if (!lowTraffic) return undefined;
   switch (costing) {
     case 'bicycle':
       return { bicycle: { use_roads: 0, use_living_streets: 1 } };
@@ -80,18 +81,18 @@ export function quietRoadsOptions(
   }
 }
 
-export function loadQuietRoads(): boolean {
+export function loadLowTraffic(): boolean {
   try {
     // On unless the user turned it off: only an explicit '0' disables it.
-    return localStorage.getItem(QUIET_ROADS_STORAGE_KEY) !== '0';
+    return localStorage.getItem(LOW_TRAFFIC_STORAGE_KEY) !== '0';
   } catch {
     return true; // localStorage unavailable: keep the default
   }
 }
 
-export function saveQuietRoads(enabled: boolean): void {
+export function saveLowTraffic(enabled: boolean): void {
   try {
-    localStorage.setItem(QUIET_ROADS_STORAGE_KEY, enabled ? '1' : '0');
+    localStorage.setItem(LOW_TRAFFIC_STORAGE_KEY, enabled ? '1' : '0');
   } catch { /* localStorage unavailable */ }
 }
 
@@ -158,7 +159,7 @@ export async function fetchRoute(req: RouteRequest): Promise<Route> {
     throw new Error('Routing failed: invalid coordinates');
   }
   const system = req.units ?? unitSystem();
-  const costingOptions = quietRoadsOptions(req.costing, req.quietRoads ?? false);
+  const costingOptions = lowTrafficOptions(req.costing, req.lowTraffic ?? false);
   const body = {
     locations: [
       { lat: req.start.lat, lon: req.start.lng },

@@ -10,11 +10,11 @@ import type { AppState } from './types';
 import {
   onGuidanceRender,
   setGuidanceCosting,
-  setGuidanceQuietRoads,
+  setGuidanceLowTraffic,
   startGuidance,
   stopGuidance,
 } from './guidance';
-import { loadQuietRoads, quietRoadsApplies, saveQuietRoads, type Costing } from './routing';
+import { loadLowTraffic, lowTrafficApplies, saveLowTraffic, type Costing } from './routing';
 import { escapeHtml } from './html';
 import { isPointerDeviceNow } from './device';
 import { clientToContainerPoint } from './map-orientation';
@@ -679,7 +679,7 @@ export function addReverseGeocoding(
     '    <button type="button" class="geocode-bar__profile-btn geocode-bar__profile-btn--active" data-costing="bicycle" aria-pressed="true">Bike</button>' +
     '    <button type="button" class="geocode-bar__profile-btn" data-costing="pedestrian" aria-pressed="false">Walk</button>' +
     '  </div>' +
-    '  <button type="button" class="geocode-bar__quiet" aria-pressed="false" title="Prefer paths and low-traffic streets over the fastest route (bike and walk). A soft preference, not a speed limit.">Quiet roads</button>' +
+    '  <button type="button" class="geocode-bar__low-traffic" aria-pressed="false" title="Prefer paths and low-traffic streets over the fastest route (bike and walk). A soft preference, not a speed limit.">Low traffic</button>' +
     '  <button class="geocode-bar__nav" aria-label="Start navigation">Start</button>' +
     '  <button class="geocode-bar__copy" aria-label="Copy address">Copy</button>' +
     '  <span class="geocode-bar__addr"></span>' +
@@ -696,8 +696,8 @@ export function addReverseGeocoding(
     barProfile.querySelectorAll<HTMLButtonElement>('.geocode-bar__profile-btn'),
   );
 
-  const quietBtn = geocodeBar.querySelector<HTMLButtonElement>('.geocode-bar__quiet')!;
-  state.guidance.quietRoads = loadQuietRoads();
+  const lowTrafficBtn = geocodeBar.querySelector<HTMLButtonElement>('.geocode-bar__low-traffic')!;
+  state.guidance.lowTraffic = loadLowTraffic();
 
   function renderCosting(costing: Costing): void {
     for (const btn of profileButtons) {
@@ -705,12 +705,12 @@ export function addReverseGeocoding(
       btn.classList.toggle('geocode-bar__profile-btn--active', isActive);
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     }
-    // Quiet roads only means something off the driving profile; keep the saved choice but grey it out.
-    const applies = quietRoadsApplies(costing);
-    quietBtn.disabled = !applies;
-    const pressed = applies && state.guidance.quietRoads;
-    quietBtn.classList.toggle('geocode-bar__quiet--active', pressed);
-    quietBtn.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+    // Low traffic only means something off the driving profile; keep the saved choice but grey it out.
+    const applies = lowTrafficApplies(costing);
+    lowTrafficBtn.disabled = !applies;
+    const pressed = applies && state.guidance.lowTraffic;
+    lowTrafficBtn.classList.toggle('geocode-bar__low-traffic--active', pressed);
+    lowTrafficBtn.setAttribute('aria-pressed', pressed ? 'true' : 'false');
   }
 
   function setCosting(costing: Costing): void {
@@ -720,10 +720,10 @@ export function addReverseGeocoding(
     });
   }
 
-  quietBtn.addEventListener('click', () => {
-    const next = !state.guidance.quietRoads;
-    void setGuidanceQuietRoads(state, map, next, showToast).then((updated) => {
-      if (updated) saveQuietRoads(next);
+  lowTrafficBtn.addEventListener('click', () => {
+    const next = !state.guidance.lowTraffic;
+    void setGuidanceLowTraffic(state, map, next, showToast).then((updated) => {
+      if (updated) saveLowTraffic(next);
       renderCosting(state.guidance.costing);
     });
     renderCosting(state.guidance.costing);

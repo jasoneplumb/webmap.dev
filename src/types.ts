@@ -19,8 +19,8 @@ export interface GuidanceState {
   status: GuidanceStatus;
   destination: { lat: number; lng: number; label: string } | null;
   costing: Costing;
-  /** Prefer quiet roads over the fastest route (bike / walk only). On by default; the sheet UI persists a change. */
-  quietRoads: boolean;
+  /** Prefer low-traffic roads over the fastest route (bike / walk only). On by default; the sheet UI persists a change. */
+  lowTraffic: boolean;
   route: Route | null;
   routePolyline: L.Polyline | null;
   routeGlow: L.Polyline | null;
@@ -138,7 +138,7 @@ export function createInitialState(): AppState {
       status: 'idle',
       destination: null,
       costing: 'bicycle',
-      quietRoads: true,
+      lowTraffic: true,
       route: null,
       routePolyline: null,
       routeGlow: null,
