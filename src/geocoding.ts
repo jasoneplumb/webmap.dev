@@ -679,7 +679,7 @@ export function addReverseGeocoding(
     '    <button type="button" class="geocode-bar__profile-btn" data-costing="bicycle" aria-pressed="false">Bike</button>' +
     '    <button type="button" class="geocode-bar__profile-btn" data-costing="pedestrian" aria-pressed="false">Walk</button>' +
     '  </div>' +
-    '  <button type="button" class="geocode-bar__quiet" aria-pressed="false" title="Prefer quieter roads with slower traffic over the fastest route (bike and walk)">Quiet roads</button>' +
+    '  <button type="button" class="geocode-bar__quiet" aria-pressed="false" title="Prefer paths and low-traffic streets over the fastest route (bike and walk). A soft preference, not a speed limit.">Quiet roads</button>' +
     '  <button class="geocode-bar__nav" aria-label="Start navigation">Start</button>' +
     '  <button class="geocode-bar__copy" aria-label="Copy address">Copy</button>' +
     '  <span class="geocode-bar__addr"></span>' +

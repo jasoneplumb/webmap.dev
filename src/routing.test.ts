@@ -140,8 +140,8 @@ describe('fetchRoute', () => {
   });
 
   it.each([
-    ['bicycle', { bicycle: { use_roads: 0.1, use_living_streets: 1 } }],
-    ['pedestrian', { pedestrian: { use_living_streets: 1 } }],
+    ['bicycle', { bicycle: { use_roads: 0, use_living_streets: 1 } }],
+    ['pedestrian', { pedestrian: { use_living_streets: 1, walkway_factor: 0.5, sidewalk_factor: 0.5 } }],
   ] as const)('sends quiet-roads costing_options for %s', async (costing, expected) => {
     mockOk(emptyTrip());
     await fetchRoute({

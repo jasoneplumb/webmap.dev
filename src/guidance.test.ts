@@ -311,7 +311,7 @@ describe('setGuidanceQuietRoads', () => {
       costing_options?: unknown;
     };
     expect(body.costing).toBe('bicycle');
-    expect(body.costing_options).toEqual({ bicycle: { use_roads: 0.1, use_living_streets: 1 } });
+    expect(body.costing_options).toEqual({ bicycle: { use_roads: 0, use_living_streets: 1 } });
   });
 
   it('reverts the preference when the replacement route fails', async () => {

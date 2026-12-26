@@ -52,9 +52,13 @@ export function quietRoadsApplies(costing: Costing): boolean {
  * Valhalla `costing_options` that bias a route away from fast traffic.
  *
  * Valhalla has no "avoid roads faster than N mph" filter, so this is a soft bias, not a hard cap:
- *  - bicycle: `use_roads` 0.1 (0 = stay off roads shared with cars, 1 = indifferent) steers onto
+ *  - bicycle: `use_roads` 0 (0 = stay off roads shared with cars, 1 = indifferent) steers onto
  *    cycleways and paths, and `use_living_streets` 1 favours low-speed residential streets.
- *  - pedestrian: `use_living_streets` 1 favours low-speed streets over arterials.
+ *  - pedestrian: Valhalla has no setting that penalises busy roads, so the bias is toward
+ *    footpaths and sidewalks: `walkway_factor` and `sidewalk_factor` 0.5 (below 1 = favoured),
+ *    plus `use_living_streets` 1. `use_living_streets` alone changed almost no city routes.
+ *    Measured against the FOSSGIS server, these values changed every sampled walking route
+ *    (+0-2% length); the earlier `use_roads` 0.1 changed one of five bicycle routes.
  * Returns undefined when the request should keep Valhalla's default (fastest) costing.
  */
 export function quietRoadsOptions(
@@ -64,9 +68,11 @@ export function quietRoadsOptions(
   if (!quietRoads) return undefined;
   switch (costing) {
     case 'bicycle':
-      return { bicycle: { use_roads: 0.1, use_living_streets: 1 } };
+      return { bicycle: { use_roads: 0, use_living_streets: 1 } };
     case 'pedestrian':
-      return { pedestrian: { use_living_streets: 1 } };
+      return {
+        pedestrian: { use_living_streets: 1, walkway_factor: 0.5, sidewalk_factor: 0.5 },
+      };
     case 'auto':
       return undefined;
   }
