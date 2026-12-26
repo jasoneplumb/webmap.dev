@@ -321,7 +321,7 @@ describe('setGuidanceLowTraffic', () => {
     state.guidance.lowTraffic = false; // the default is on; start from off so the toggle is a change
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     state.youAreHereLocation = L.latLng(40, -74);
-    state.guidance.costing = 'pedestrian';
+    state.guidance.costing = 'bicycle';
     setGuiding(state, makeRoute([[40, -74], [40, -73.99]]), { lat: 40, lng: -73.99, label: 'X' });
 
     await expect(setGuidanceLowTraffic(state, makeMap(), true, () => {})).resolves.toBe(false);

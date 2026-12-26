@@ -19,7 +19,7 @@ export interface GuidanceState {
   status: GuidanceStatus;
   destination: { lat: number; lng: number; label: string } | null;
   costing: Costing;
-  /** Prefer low-traffic roads over the fastest route (bike / walk only). On by default; the sheet UI persists a change. */
+  /** Prefer low-traffic roads over the fastest route (bike only). On by default; the sheet UI persists a change. */
   lowTraffic: boolean;
   route: Route | null;
   routePolyline: L.Polyline | null;

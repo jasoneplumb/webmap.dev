@@ -35,7 +35,7 @@ export interface RouteRequest {
   signal?: AbortSignal;
   /** Unit system for Valhalla's instruction text. Defaults to the session locale. */
   units?: UnitSystem;
-  /** Prefer low-traffic roads over the fastest route. No effect for driving. See lowTrafficOptions(). */
+  /** Prefer low-traffic roads over the fastest route. Bike only; no effect for driving or walking. See lowTrafficOptions(). */
   lowTraffic?: boolean;
 }
 
@@ -44,9 +44,13 @@ export const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route' as const;
 // The value keeps the feature's first name ("Quiet roads") so a choice already saved in a browser survives the rename.
 export const LOW_TRAFFIC_STORAGE_KEY = 'webmap.quietRoads' as const;
 
-/** The low-traffic preference applies to bike and walk; a driver cannot sidestep traffic by choosing a quieter road. */
+/**
+ * The low-traffic preference applies to bike only. A driver cannot sidestep traffic by choosing a
+ * quieter road, and for walkers every Valhalla option that moves routes off roads also pulls them
+ * off trails (see lowTrafficOptions()).
+ */
 export function lowTrafficApplies(costing: Costing): boolean {
-  return costing !== 'auto';
+  return costing === 'bicycle';
 }
 
 /**
@@ -55,14 +59,14 @@ export function lowTrafficApplies(costing: Costing): boolean {
  * Valhalla has no "avoid roads faster than N mph" filter, so this is a soft bias, not a hard cap:
  *  - bicycle: `use_roads` 0 (0 = stay off roads shared with cars, 1 = indifferent) steers onto
  *    cycleways and paths, and `use_living_streets` 1 favours low-speed residential streets.
- *    `use_roads` 0 is the floor and keeps trails; no other bicycle option changed more routes.
- *  - pedestrian: Valhalla has no setting that penalises busy roads, so the bias is toward footways:
- *    `walkway_factor` 0.7 (below 1 = favoured) plus `use_living_streets` 1. `sidewalk_factor` is
- *    deliberately left alone: any value below 1 pulls routes onto sidewalks and off trails
- *    (Springwater, OR: trail share 35% -> 5%; Burke-Gilman, WA: 19% -> 0%), and a `walkway_factor`
- *    of 0.5 or lower also lost the Burke-Gilman trail. 0.7 keeps both trails and still moves walkers
- *    off roads (downtown Seattle 85% -> 42% road; Minneapolis lakes 28% -> 2%).
- *    Measured against the FOSSGIS server; `use_living_streets` alone changed almost no routes.
+ *    `use_roads` 0 is the floor and no other bicycle option changed more routes. Across 26 routes in
+ *    trail-heavy areas it lost no trail type on any route; cycleway share rose from 44% to 48%.
+ *  - pedestrian: no bias. Valhalla has no setting that penalises busy roads for walkers; the only
+ *    levers (`walkway_factor`, `sidewalk_factor`) favour footways over shared-use trails, so any
+ *    effect costs trails. Across 26 routes in trail-heavy areas `walkway_factor` 0.7 cut road
+ *    walking by 13.6 points on average but lost a trail type (>= 5 points) on 5 routes, e.g. Chicago
+ *    lakefront path 84% -> 28%; 0.9 still lost 3 and barely changed routes, and `sidewalk_factor`
+ *    below 1 was worse (Springwater, OR trail share 35% -> 5%).
  * Returns undefined when the request should keep Valhalla's default (fastest) costing.
  */
 export function lowTrafficOptions(
@@ -74,9 +78,6 @@ export function lowTrafficOptions(
     case 'bicycle':
       return { bicycle: { use_roads: 0, use_living_streets: 1 } };
     case 'pedestrian':
-      return {
-        pedestrian: { use_living_streets: 1, walkway_factor: 0.7 },
-      };
     case 'auto':
       return undefined;
   }
