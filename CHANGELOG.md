@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.59.0 (2026-12-27)
+
+Zooming one level with a double-tap, the +/- buttons or the keyboard now cross-fades from the old view into the sharp new one, instead of stretching and then filling in tile by tile.
+
+### Added
+
+- **One-level zooms cross-fade into the new view.** A double-tap or double-click, the +/- buttons and the keyboard now start loading the next level's tiles as the zoom begins. Each tile fades in over the picture it replaces as it arrives, and the old one stays underneath until it is covered, so there are no blank squares. This works on every layer, overlays included. Pinch and the mouse wheel work as before: the map stretches, then fills in once you stop. With your device's reduce-motion setting on, these zooms snap with no fade. Design and trade-offs are in ADR-010 (#400, #401)
+
+### Internal
+
+- **The `@babel/core` security override is gone.** `workbox-build` now accepts the patched version on its own, so the lockfile keeps `@babel/core` 7.29.7 without the pin, and `npm audit` is unchanged (#320, #398)
+- **The #291 map defaults are confirmed** (no overlays on by default, and the map rests on whole zoom levels). The code comments record a measurement: Satellite alone creates about 100 tiles over a set zoom sequence, against about 210 with Hillshade and Cycle-blend, which also take about 10x the main-thread time. Two docs that still described the old defaults are corrected (#354, #399)
+
 ## v0.58.0 (2026-12-26)
 
 Navigation now starts on Bike with a Low traffic option that steers bike routes toward cycleways and low-traffic streets.
