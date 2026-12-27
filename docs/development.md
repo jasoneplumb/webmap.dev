@@ -250,6 +250,7 @@ Subscribes to `navigator.getBattery()` events and populates `state.batteryLevel`
 - Adds tile-loading spinner, scale, and zoom controls (all in the bottom-left cluster).
 - Defines the four base layers (CyclOSM, OSM Streets, OpenTopo, Humanitarian) and the Esri hillshade overlay (with `className: 'hillshade-blend'` for the multiply blend).
 - Wires `initOfflineTileFallback()` — on `tileerror`, looks up the parent-zoom tile in the OSM cache (up to 3 zoom levels above) and crops it onto a 256×256 canvas. Toast notifies the user with a 10-second cooldown.
+- Gives every raster layer `stepAwareZoom()` (`src/zoom-step.ts`, #400). A one-level step (double-tap/double-click, the +/- buttons, the keyboard) requests the target level as the zoom starts, and each tile fades in over the level being left as it arrives, whether during the 250 ms animation or after it. The old level is pruned only once the last fade has finished. Every other zoom (pinch, wheel, `flyTo`, shift-zoom's three levels) keeps the #287 behaviour: the current level scales and the new one loads once the zoom settles, with the `tile-grid.ts` wireframe drawn over it. Under `prefers-reduced-motion` a step snaps and its tiles swap in without fading.
 
 ### `src/style.css` — Styles
 

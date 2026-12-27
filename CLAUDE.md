@@ -38,6 +38,7 @@ src/
   ├── main.ts               # Entry point — wires all modules together
   ├── types.ts              # AppState interface + createInitialState()
   ├── map.ts                # Leaflet map + tile-layer config
+  ├── zoom-step.ts          # One-level zoom steps: preload the target level, cross-fade it in
   ├── layers-control.ts     # Base-map / overlay popover control
   ├── controls.ts           # Bottom-left thumb cluster (locate, version, attribution)
   ├── geocoding.ts          # Address search + reverse geocoding + Navigate-here
