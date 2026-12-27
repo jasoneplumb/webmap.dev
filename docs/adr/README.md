@@ -26,6 +26,7 @@ Each ADR follows a consistent template:
 7. [ADR-007: Protected Region Cache for Multi-Layer Pre-Downloads](ADR-007-region-tile-cache.md) — Why deliberately saved regions live in their own eviction-exempt cache and which layers may be bulk-downloaded
 8. [ADR-008: Heading source follows motion state](ADR-008-heading-source-selection.md) — Why one heading indicator is drawn and motion state picks between GPS course and the device compass
 9. [ADR-009: Rotate the map by turning an oversized container](ADR-009-map-rotation-mechanism.md) — Why direction-up rotates an oversized `#map` with a CSS transform rather than `leaflet-rotate` or MapLibre GL, with measured licence, size and risk for each
+10. [ADR-010: Preload and cross-fade the target level on one-level zoom steps](ADR-010-zoom-step-crossfade.md) — Why discrete one-level zooms load the target level during the animation and fade it in, while pinch and wheel keep #287's hold-until-settled behaviour
 
 ## Numbering
 

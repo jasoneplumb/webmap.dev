@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   STEP_FADE_MS,
-  STEP_INTENT_WINDOW_MS,
-  isIntentFresh,
   isOneLevelStep,
   isZoomKey,
   msUntilFadesEnd,
@@ -23,22 +21,6 @@ describe('isOneLevelStep', () => {
   it('rejects a fractional change, as a pinch or wheel settle could give', () => {
     expect(isOneLevelStep(14, 14.5)).toBe(false);
     expect(isOneLevelStep(14.5, 15.5)).toBe(true); // a whole level, from wherever it starts
-  });
-});
-
-describe('isIntentFresh', () => {
-  it('is false when nothing was marked', () => {
-    expect(isIntentFresh(null, 1000)).toBe(false);
-  });
-
-  it('holds for the whole window and not a millisecond past it', () => {
-    expect(isIntentFresh(1000, 1000)).toBe(true);
-    expect(isIntentFresh(1000, 1000 + STEP_INTENT_WINDOW_MS)).toBe(true);
-    expect(isIntentFresh(1000, 1001 + STEP_INTENT_WINDOW_MS)).toBe(false);
-  });
-
-  it('is false for a mark from the future, so a clock that went backwards cannot tag a zoom', () => {
-    expect(isIntentFresh(2000, 1000)).toBe(false);
   });
 });
 

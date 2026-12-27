@@ -13,25 +13,17 @@ import L from 'leaflet';
  *  the `tile-step-fade-in` animation in style.css; change all three together. */
 export const STEP_FADE_MS = 250;
 
-/** How long an intent mark stays valid. The zoom it belongs to starts one animation frame
- *  later (Map._tryAnimatedZoom defers to requestAnimFrame), so this only has to outlast a
- *  slow frame. A mark that no zoom claims (zooming in at max zoom, a double-click while
- *  double-click zoom is disabled) expires instead of tagging some later wheel zoom. */
-export const STEP_INTENT_WINDOW_MS = 250;
-
 /** The longest a layer keeps its old level after a step, however long the new tiles take.
- *  Past this the old level is pruned anyway, so a stalled request cannot pin it in memory. */
+ *  Past this the old level is pruned anyway, so a stalled request cannot pin it in memory.
+ *  Counted from the LATEST step, not the first unresolved one: repeated steps keep the hold
+ *  going until 4 s after the user stops. A cap counted from the first step would cut a later
+ *  step's fade off part-way and prune the old level from under its still-transparent tiles. */
 export const STEP_HOLD_CAP_MS = 4000;
 
 /** True when a zoom moves exactly one whole level: the only kind this module treats as a
  *  step. Shift-click and shift-key zoom move three levels, so they stay on the held path. */
 export function isOneLevelStep(fromZoom: number, toZoom: number): boolean {
   return Math.abs(toZoom - fromZoom) === 1;
-}
-
-/** True when an intent marked at `markedAt` is recent enough to belong to a zoom at `now`. */
-export function isIntentFresh(markedAt: number | null, now: number, windowMs = STEP_INTENT_WINDOW_MS): boolean {
-  return markedAt !== null && now >= markedAt && now - markedAt <= windowMs;
 }
 
 /** How long to wait before the old level may be pruned: until the last tile to load has
@@ -76,8 +68,16 @@ interface KeyboardHandlerClass {
  * Intent comes from the controls that take one discrete step: the map's `dblclick` (which
  * Leaflet also fires for its simulated touch double-tap), the zoom control's buttons, and
  * Leaflet's keyboard zoom keys. The app's own touch double-tap calls markIntent itself. The
- * zoomanim that follows confirms it: a fresh intent, a one-level change, and no `noUpdate`
+ * zoomanim that follows confirms it: a live intent, a one-level change, and no `noUpdate`
  * (pinch and flyTo set it).
+ *
+ * An intent lives for two animation frames. Each of those controls zooms synchronously,
+ * and Map._tryAnimatedZoom fires zoomanim from the next requestAnimFrame, so the zoom it
+ * belongs to always arrives in the first frame. Clearing it a frame after that, rather than
+ * after a wall-clock window, matters when the control does not zoom at all (+ at max zoom,
+ * a double-click while double-click zoom is disabled): an unclaimed intent must not still
+ * be live when a wheel zoom arrives. ScrollWheelZoom waits 40 ms (wheelDebounceTime)
+ * before zooming, which is more than two frames.
  *
  * MUST be created before any raster layer is added to the map. Leaflet runs `zoomanim`
  * listeners in the order they were added, so this one has to run before the layers'.
@@ -86,10 +86,17 @@ export function createZoomSteps(map: L.Map, zoomControl: L.Control.Zoom): ZoomSt
   const container = map.getContainer();
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const zoomKeys = (L.Map as unknown as { Keyboard: KeyboardHandlerClass }).Keyboard.prototype.keyCodes;
-  let intentAt: number | null = null;
+  let intent = false;
+  let intentGeneration = 0; // a newer mark keeps its own two frames, so an older clear yields
   let target: number | null = null;
 
-  const markIntent = (): void => { intentAt = performance.now(); };
+  const markIntent = (): void => {
+    intent = true;
+    const generation = ++intentGeneration;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (generation === intentGeneration) intent = false;
+    }));
+  };
 
   map.on('dblclick', markIntent);
   // Capture phase: Control.Zoom stops each button's click from propagating (DomEvent.stop),
@@ -102,10 +109,8 @@ export function createZoomSteps(map: L.Map, zoomControl: L.Control.Zoom): ZoomSt
   map.on('zoomanim', (e: L.ZoomAnimEvent) => {
     // While zoomanim fires, map.getZoom() is still the zoom being left: Map._animateZoom
     // fires the event before its _move.
-    const isStep = isIntentFresh(intentAt, performance.now())
-      && isOneLevelStep(map.getZoom(), e.zoom)
-      && !e.noUpdate;
-    intentAt = null;
+    const isStep = intent && isOneLevelStep(map.getZoom(), e.zoom) && !e.noUpdate;
+    intent = false;
     target = isStep ? e.zoom : null;
     container.classList.toggle('map-step-zoom', isStep);
   });
