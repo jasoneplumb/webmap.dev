@@ -187,8 +187,14 @@ export function stepAwareZoom(layer: L.GridLayer, steps: ZoomSteps): void {
   const fadeLeft = (): number =>
     msUntilFadesEnd(lastLoadAt, performance.now(), steps.reduceMotion() ? 0 : STEP_FADE_MS);
 
-  const endHold = (): void => {
+  const dropHold = (): void => {
     holdStartedAt = null;
+    if (pruneTimer !== undefined) clearTimeout(pruneTimer);
+    pruneTimer = undefined;
+  };
+
+  const endHold = (): void => {
+    dropHold();
     basePrune();
   };
 
@@ -209,6 +215,13 @@ export function stepAwareZoom(layer: L.GridLayer, steps: ZoomSteps): void {
 
   internals._animateZoom = (e: L.ZoomAnimEvent): void => {
     if (steps.stepTarget() === null) {
+      // A held zoom owns its own pruning, so a hold left over from an earlier step is
+      // dropped: kept, it would divert this zoom's settle-time prune into the step's
+      // re-check and keep the stale level for up to STEP_HOLD_CAP_MS. Dropped WITHOUT a
+      // prune: Leaflet prunes when this zoom settles, by which time the earlier step's
+      // fades, 250 ms at most, have run their course. Tiles arriving from now on swap in
+      // hard, as on every held zoom.
+      dropHold();
       internals._setView(e.center, e.zoom, true, true);
       return;
     }
