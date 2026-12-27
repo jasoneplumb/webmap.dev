@@ -280,8 +280,9 @@ export function createMap(): L.Map {
     // renders ~2x the tiles. At 1 every scale is a power of two and levels register
     // exactly. Pinch stays continuous either way: zoomSnap only sets where a gesture
     // settles, so the cost is wheel granularity, not pinch smoothness.
-    // ASSUMPTION: decided without the on-device A/B the issue asks for; revert to 0.5
-    // if pinch is found to settle jarringly on a phone.
+    // Kept after review in #354: no complaint about pinch in production since v0.54.0,
+    // and the owner signed it off. Revert to 0.5 only if pinch turns out to settle
+    // jarringly on a phone.
     zoomSnap: 1,
     // zoomDelta is the step a DISCRETE control takes, and Leaflet uses
     // it for double-click (_onDoubleClick), the +/- buttons and the keyboard. At 0.5 a

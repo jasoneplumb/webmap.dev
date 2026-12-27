@@ -564,8 +564,10 @@ const overlayDefs: OverlayDef[] = [
 
 layersControl = addLayersControl(
   map, layerDefs, overlayDefs,
-  // No overlays by default (#291): three simultaneous GridLayers, two of them
-  // mix-blend-mode, cost ~3x the tile requests and de-synchronise during a zoom.
+  // No overlays by default (#291): three GridLayers drawing at once, two of them
+  // mix-blend-mode, de-synchronise during a zoom. Measured in #354 (emulated phone,
+  // 4x CPU throttle, out 5 levels and back): Satellite alone creates ~100 tiles in
+  // ~1 s of main-thread time; with Hillshade and Cycle-blend it is ~210 tiles in 11-15 s.
   // Users who want the old look switch Hillshade / Cycle-blend on; that choice persists.
   [], SATELLITE_BASE_ID, syncToBase);
 // selectBaseMap fires syncToBase on every later switch, but the FIRST base
