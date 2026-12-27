@@ -274,7 +274,7 @@ A custom popover replaces Leaflet's native `L.control.layers`:
 
 - One toggle button in the top-right column
 - Radio buttons for base maps (CyclOSM Trails, OSM Streets, OpenTopo, Humanitarian)
-- Checkboxes for overlays (Esri hillshade, defaulted on)
+- Checkboxes for overlays, none on by default (#291)
 - Selection persisted to `localStorage` (`webmap-layer-selection`, `webmap-overlay-selection`)
 - Re-stacks overlays above the base map after switching
 
