@@ -1,7 +1,8 @@
 /**
  * Intent: Zero-latency wireframe of the active base map's tile grid, drawn only while zooming
- * Context: The raster layers defer loading until a zoom settles (deferTileLoadsUntilZoomEnds in map.ts),
- *          so mid-gesture the user would otherwise see nothing but one stretched stale level. This
+ * Context: For pinch and wheel the raster layers defer loading until a zoom settles (stepAwareZoom in
+ *          zoom-step.ts), so mid-gesture the user would otherwise see nothing but one stretched stale
+ *          level. One-level steps preload and cross-fade instead, and CSS hides this for them. This
  *          draws the TARGET zoom's tile seams immediately, giving the gesture crisp structure that is
  *          already correct for where the zoom is landing.
  * Pattern: A GridLayer whose createTile returns a bare bordered div — synchronous, no network, and

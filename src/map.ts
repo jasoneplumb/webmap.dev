@@ -12,46 +12,7 @@ import { OSM_TILE_CACHE_NAME, REGION_TILE_CACHE_NAME } from './sw-constants';
 import { hasSavedLayer, savedRegionCoversTile } from './offline-regions';
 import { attributionPrefix, sourceCredit } from './attribution';
 import { clientToContainerPoint } from './map-orientation';
-
-/** Leaflet grid-layer internals that @types/leaflet doesn't declare.
- *
- *  Verified against Leaflet 1.9.4. These are private and the casts below hide any
- *  signature change from tsc, so package.json pins leaflet to an exact version —
- *  a bump has to be a deliberate, reviewed act, not a transparent `npm update`. If
- *  you raise it, re-read GridLayer._setView and Map._onZoomTransitionEnd first. */
-interface GridLayerZoomInternals {
-  _setView(center: L.LatLng, zoom: number, noPrune: boolean, noUpdate: boolean): void;
-  _animateZoom(e: L.ZoomAnimEvent): void;
-}
-
-/**
- * Hold a grid layer on its current tile level for the whole zoom gesture, and load
- * the new level only once the gesture settles.
- *
- * GridLayer._animateZoom hands the zoomanim event's `noUpdate` straight to _setView,
- * and _setView skips its ENTIRE update block — new level, _abortLoading, _resetGrid,
- * _update, _pruneTiles — when `noUpdate` is truthy and `updateWhenZooming` is false
- * (see tilePerf). Only _setZoomTransforms still runs, so the level already on screen
- * scales smoothly to the target instead of a second level fading in over it.
- *
- * Pinch and flyTo already pass noUpdate truthy — that's the only reason
- * updateWhenZooming bought us anything. Wheel and button zoom pass undefined, which
- * is why they alone fetch mid-animation; forcing it true covers every zoom path.
- * Loading resumes by itself at Map._onZoomTransitionEnd, which fires `zoom` ->
- * _resetView -> a full _setView with noUpdate false.
- *
- * Trade-off: nothing refines mid-gesture, so a fast multi-step zoom shows one
- * increasingly upscaled level until it settles. See #287.
- *
- * MUST run before the layer is added to a map — GridLayer.getEvents() captures
- * `this._animateZoom` by reference when Leaflet wires the layer up in onAdd.
- */
-function deferTileLoadsUntilZoomEnds(layer: L.GridLayer): void {
-  const internals = layer as unknown as GridLayerZoomInternals;
-  internals._animateZoom = (e: L.ZoomAnimEvent): void => {
-    internals._setView(e.center, e.zoom, true, true);
-  };
-}
+import { createZoomSteps, stepAwareZoom } from './zoom-step';
 
 // Module-level tile layer refs — set during createMap(), read by initOfflineTileFallback()
 let osmStreetsLayer: L.TileLayer | null = null;
@@ -299,6 +260,7 @@ export function createMap(): L.Map {
     // retained old-zoom tile beneath it. Disabling the fade makes each tile a
     // hard swap at full opacity and prunes on arrival instead of 250ms later,
     // so the user never sees two zoom levels superimposed. See #287.
+    // One-level steps fade their tiles in by other means: zoom-step.ts (#400).
     fadeAnimation: false,
   }).fitWorld();
 
@@ -340,7 +302,9 @@ export function createMap(): L.Map {
   });
 
   L.control.scale({ position: 'bottomleft' }).addTo(map);
-  L.control.zoom({ position: 'bottomleft' }).addTo(map);
+  const zoomControl = L.control.zoom({ position: 'bottomleft' }).addTo(map);
+  // Before any raster layer joins the map: its zoomanim listener has to run first.
+  const zoomSteps = createZoomSteps(map, zoomControl);
   // Move the auto-added attribution into the bottom-left cluster too, and start its line with
   // the link to this project's source ahead of Leaflet's own credit.
   if (map.attributionControl) {
@@ -353,7 +317,8 @@ export function createMap(): L.Map {
   // keepBuffer: how far outside the viewport already-loaded tiles are kept rather
   // than pruned (smoother panning). It does NOT prefetch — _update's load queue is
   // the viewport range alone; keepBuffer only widens the range that stays retained.
-  // updateWhenZooming: false defers tile loads during pinch-zoom animation
+  // updateWhenZooming: false defers tile loads during a zoom animation; stepAwareZoom
+  // relies on it for every zoom except a one-level step
   // crossOrigin: an <img> with no crossorigin attribute makes a no-cors request, and
   // the service worker sees an OPAQUE response — a body no reader can touch, padded by
   // megabytes against the storage quota. That is why the canvas tile fallback could
@@ -552,7 +517,7 @@ export function createMap(): L.Map {
     osmStreetsLayer, cycleLayer, bikeInfraLayer, cycleBlendLayer, outdoorsLayer,
     humanitarianLayer, satelliteLayer, hikingLayer, cyclingLayer, hillshadeLayer,
   ].filter((l): l is L.TileLayer | HillshadeLayer => l !== null)) {
-    deferTileLoadsUntilZoomEnds(layer);
+    stepAwareZoom(layer, zoomSteps);
   }
 
   // Always on the map; CSS alone decides whether it's visible, so there is no
@@ -645,6 +610,8 @@ export function createMap(): L.Map {
         // reading it here rather than hard-coding 1 keeps this gesture tied to the same
         // step the buttons and keyboard use.
         const delta = map.options.zoomDelta ?? 1;
+        // A one-level step: preload the target level and cross-fade it in (#400).
+        zoomSteps.markIntent();
         // setZoomAround keeps the tapped coordinate under the finger, which is what
         // makes a double-tap feel like "zoom in HERE" rather than "zoom in somewhere".
         map.setZoomAround(map.containerPointToLatLng(point), map.getZoom() + delta);
