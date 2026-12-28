@@ -193,20 +193,21 @@ async function handleTileError(
   }
 }
 
+/** The deepest level the tile providers actually serve; past this Leaflet upscales. */
+export const MAX_NATIVE_ZOOM = 18;
+
 /**
  * The deepest zoom the map allows, shared by the map itself and every layer on it.
  *
- * It is one level past each layer's `maxNativeZoom`, so the last level is upscaled rather than
- * fetched — deliberate, since a map that stops dead feels broken where one that goes slightly
- * soft does not.
+ * Equal to the providers' native ceiling, so the deepest zoom shows real tiles. It used to sit
+ * one level past it, at 19, where every layer showed its z18 tiles scaled 2x: a level that
+ * added blur rather than detail (#403). Layers whose native ceiling is lower (the hillshade's
+ * z15) still upscale past it, as before.
  *
  * Exported because other defaults are defined relative to it rather than restating the number:
  * see INITIAL_FIX_ZOOM in location.ts.
  */
-export const MAX_ZOOM = 19;
-
-/** The deepest level the tile providers actually serve; past this Leaflet upscales. */
-const MAX_NATIVE_ZOOM = MAX_ZOOM - 1;
+export const MAX_ZOOM = MAX_NATIVE_ZOOM;
 
 /**
  * The OSM data credit, contributed by every layer whose tiles are rendered from OSM data.
@@ -251,8 +252,8 @@ export function createMap(): L.Map {
     // half a level barely changes the picture. Discrete actions move a whole level, as
     // they do on every other map. (#296)
     zoomDelta: 1,
-    // Past each layer's maxNativeZoom Leaflet scales the native tiles, so the
-    // last levels render progressively blurrier rather than fetching new tiles.
+    // Stops at the providers' native z18 (#403). A layer with a lower native ceiling
+    // (the hillshade's z15) is scaled up past it rather than fetching new tiles.
     maxZoom: MAX_ZOOM,
     // Leaflet's tile fade ramps each tile's opacity 0→1 over 200ms on its own
     // load timestamp, and leaflet.css composites tiles with mix-blend-mode:
@@ -485,7 +486,7 @@ export function createMap(): L.Map {
   //
   // maxNativeZoom pins the grid to Terrarium's z15 ceiling so Leaflet scales ONE
   // level instead of building a full native grid at every zoom above it — at map
-  // zoom 19 that is ~2 tiles for a phone viewport rather than ~15, each of which
+  // zoom 18 that is ~2 tiles for a phone viewport rather than ~15, each of which
   // was a canvas element, a DOM node and a promise the layer's `load` had to wait
   // on. The layer can still overzoom on its own (paintTile crops the z15 ancestor,
   // and hillshade.test.ts covers that path), so this is a clamp on what Leaflet

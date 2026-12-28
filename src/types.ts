@@ -51,7 +51,7 @@ export interface AppState {
 
   // Watch/polling state
   updateCallback: number; // refcount: 0=stopped; each consumer (locate, future guidance) adds 1
-  initialZoom: boolean; // when true, the next GPS fix recenters at INITIAL_FIX_ZOOM (location.ts); set on load and on each locate activation
+  initialZoom: boolean; // when true, the next GPS fix recenters at INITIAL_FIX_ZOOM (location.ts); true only from load until that first fix: enabling Locate keeps the zoom (#403)
 
   // Persistent location marker refs (updated in place instead of adding new layers)
   locationMarker: L.Marker | null;

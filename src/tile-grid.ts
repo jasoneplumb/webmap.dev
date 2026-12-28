@@ -60,9 +60,9 @@ export class TileGridLayer extends L.GridLayer {
   /**
    * Re-point the wireframe at a different base map's tile geometry.
    *
-   * maxNativeZoom matters as much as tileSize here: a base clamped to native z18 is
-   * showing z18 tiles scaled 2x at map zoom 19, so its real seams are twice as far
-   * apart as an unclamped grid would draw them.
+   * maxNativeZoom matters as much as tileSize here: a base clamped below the map zoom
+   * shows its native tiles scaled up (each level past the clamp doubles them), so its
+   * real seams are that much farther apart than an unclamped grid would draw them.
    *
    * Options are mutated in place, then _resetGrid recomputes the cell size and origin
    * that _update reads — redraw() alone would rebuild tiles against the stale grid.
@@ -118,7 +118,7 @@ export function createTileGridLayer(): TileGridLayer {
     // Must match MAX_ZOOM in map.ts, and is written out rather than imported because map.ts
     // imports THIS module — reading the constant back would close an import cycle. The grid
     // draws no tiles, so the cost of drift here is a debug overlay that stops one level early.
-    maxZoom: 19,
+    maxZoom: 18,
     // Deliberately NOT given the deferred-zoom override the raster layers get, and
     // deliberately left at Leaflet's eager updateWhenZooming default: costing no
     // network is the whole point, so it should snap to the target zoom at once.

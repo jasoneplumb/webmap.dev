@@ -33,8 +33,8 @@ describe('geometryOf', () => {
   });
 
   it('leaves absent native-zoom clamps undefined rather than inventing a default', () => {
-    // maxNativeZoom decides seam SPACING — a base clamped to z18 shows z18 tiles
-    // scaled 2x at map zoom 19, so its seams are twice as far apart. Substituting a
+    // maxNativeZoom decides seam SPACING — a layer clamped to z15 shows z15 tiles
+    // scaled 2x at map zoom 16, so its seams are twice as far apart. Substituting a
     // default here would draw the grid at the wrong density for an unclamped layer.
     const geometry = geometryOf(L.tileLayer('https://example.com/{z}/{x}/{y}.png'));
     expect(geometry.minNativeZoom).toBeUndefined();
