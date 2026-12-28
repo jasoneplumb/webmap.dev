@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.60.0 (2026-12-27)
+
+Turning on Locate now keeps your zoom, and zooming in stops at the deepest level with real map detail.
+
+### Changed
+
+- **Turning on Locate keeps your zoom.** Tapping Locate, or starting a route with Locate off, centres the map on you at the zoom you are at, instead of jumping to street level (z17). The first location fix after the app opens still zooms in to z17, because the map opens showing the whole world (#403, #404)
+- **Zooming in stops at z18 instead of z19.** Every map provider serves real detail down to z18, so z19 only showed the z18 picture enlarged and blurrier. The + button now greys out at z18 (#403, #404)
+
 ## v0.59.0 (2026-12-27)
 
 Zooming one level with a double-tap, the +/- buttons or the keyboard now cross-fades from the old view into the sharp new one, instead of stretching and then filling in tile by tile.
