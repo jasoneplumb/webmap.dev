@@ -18,16 +18,18 @@ import { MAX_ZOOM } from './map';
 export const TRAIL_MAX_ACCURACY_M = 30;
 
 /**
- * Zoom the map lands on at the first GPS fix of a locate activation — the app's
- * default working zoom. Two levels in from MAX_ZOOM, written as that subtraction
- * rather than as the number, so raising the ceiling carries the default up with
- * it instead of silently leaving it adrift.
+ * Zoom the map lands on at the first GPS fix after the app opens, the app's
+ * default working zoom. Only that first fix uses it: it replaces the world-view
+ * placeholder the map opens on. Enabling Locate later keeps whatever zoom the
+ * user is at (#403).
  *
- * That is one level below each layer's maxNativeZoom (MAX_ZOOM - 1), so the
- * landing view still uses native tiles, never Leaflet's upscaled ones. The extra
- * level out shows more surrounding context than the deepest native zoom would.
+ * One level in from MAX_ZOOM, written as that subtraction rather than as the
+ * number, so moving the ceiling carries the default with it instead of silently
+ * leaving it adrift. MAX_ZOOM is the providers' native z18, so this is z17: native
+ * tiles, with a level more of surrounding context than the deepest zoom shows.
+ * (It was MAX_ZOOM - 2 while the ceiling sat one level past native, at 19.)
  */
-export const INITIAL_FIX_ZOOM = MAX_ZOOM - 2;
+export const INITIAL_FIX_ZOOM = MAX_ZOOM - 1;
 
 /** Consecutive stationary fixes before switching to low-accuracy GPS to save battery. */
 const STATIONARY_THRESHOLD = 5;
@@ -93,11 +95,12 @@ export function onLocationFound(e: L.LocationEvent, state: AppState, map: L.Map)
     e.latlng.lat, e.latlng.lng,
   );
 
-  // On first GPS fix, recenter at the default working zoom (defer if screen is off).
-  // setView (not setZoom) guarantees the map jumps from the world-view
-  // placeholder straight to the user's location even when not actively
-  // following, so "geolocate on load" lands at INITIAL_FIX_ZOOM rather than
-  // world view.
+  // On the first GPS fix after the app opens, recenter at the default working zoom
+  // (defer if screen is off). setView (not setZoom) guarantees the map jumps from the
+  // world-view placeholder straight to the user's location even when not actively
+  // following, so "geolocate on load" lands at INITIAL_FIX_ZOOM rather than world
+  // view. Later activations never set initialZoom, so they keep the user's zoom and
+  // the follow pan below centres them (#403).
   if (state.initialZoom && !state.screenOff) {
     map.setView(e.latlng, INITIAL_FIX_ZOOM);
     state.initialZoom = false;

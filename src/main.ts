@@ -288,11 +288,11 @@ function showToast(message: string, durationMs = 3000): void {
 
 function startLocating(): void {
   state.locateState = 'active';
-  // Zoom to the user on the next fix. Set on every off → active activation
-  // (not just the session's first fix) so tapping locate always frames the
-  // user at neighborhood zoom. passive → active uses reactivateLocate(), which
-  // intentionally preserves the current zoom instead.
-  state.initialZoom = true;
+  // Keeps the current zoom: following pans to each fix (location.ts), so the next
+  // fix centres the user without changing the zoom they chose (#403), as
+  // reactivateLocate() already did for passive → active. The one zoom change left
+  // is the first fix after the app opens, which replaces the world-view placeholder:
+  // state.initialZoom starts true in createInitialState() and nothing re-arms it.
   activatePolling();
   updateLocateIcon('active');
 }
@@ -369,7 +369,7 @@ setGuidanceBannerTapHandler(() => {
   if (state.locateState === 'passive') reactivateLocate();
 });
 
-// Starting guidance means following the user: off → active (also frames them), passive → active.
+// Starting guidance means following the user: off → active, passive → active. Both keep the zoom.
 setGuidanceStartHandler(() => {
   if (state.locateState === 'off') startLocating();
   else if (state.locateState === 'passive') reactivateLocate();

@@ -19,7 +19,7 @@ export interface AppState {
 
   // GPS watch refcount — each consumer (locate, guidance) increments by 1
   updateCallback: number;
-  initialZoom: boolean;             // recentre at INITIAL_FIX_ZOOM (MAX_ZOOM - 2) on first fix only
+  initialZoom: boolean;             // recentre at INITIAL_FIX_ZOOM (MAX_ZOOM - 1) on the first fix after load only
 
   // Live blue dot + accuracy circle
   locationMarker: L.Marker | null;
@@ -118,7 +118,7 @@ function deactivatePolling(): void {
 
 **Transitions** (in `main.ts`):
 
-- **off → active** - synchronous within the click handler so iOS Safari shows the permission prompt; calls `activatePolling()`.
+- **off → active** - synchronous within the click handler so iOS Safari shows the permission prompt; calls `activatePolling()`. Keeps the current zoom: following centres the user on the next fix (#403). Only the first fix after the app opens changes the zoom, to `INITIAL_FIX_ZOOM`, replacing the world-view placeholder.
 - **active → off** - `deactivatePolling()`, clear the blue dot and accuracy circle.
 - **passive → active** - `flyTo()` the last known position; no refcount change (already polling).
 - **active → passive** - automatic on `dragstart` or first wheel-zoom; a one-shot toast points touch users at the locate button.
