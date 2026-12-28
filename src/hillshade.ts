@@ -154,8 +154,8 @@ function lruSet<V>(cache: Map<string, V>, key: string, value: V, max: number): v
 
 export class HillshadeLayer extends L.GridLayer {
   private azimuthDeg = HILLSHADE_AZIMUTH_DEG;
-  // Shaded z≤15 ancestors shared by overzoomed subtiles (up to 256 siblings at
-  // z19 share one z15 ancestor) — cached so the Horn pass runs once.
+  // Shaded z≤15 ancestors shared by overzoomed subtiles (up to 64 siblings at
+  // z18, the map's deepest zoom, share one z15 ancestor) — cached so the Horn pass runs once.
   // Keyed by tile path only: setAzimuth clears the cache, so entries never mix suns.
   private ancestorCache = new Map<string, Promise<HTMLCanvasElement>>();
   // Decoded elevation per native tile. Elevation is sun-independent, so this
