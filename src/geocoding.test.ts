@@ -11,6 +11,7 @@ import {
   sheetTransform,
   isReplyForPin,
   describeSearchFailure,
+  renderResultRow,
 } from './geocoding';
 
 // ── Minimal stubs ─────────────────────────────────────────────────────────────
@@ -341,3 +342,42 @@ type SearchFailureArgs = Parameters<typeof describeSearchFailure>;
 
 // The device predicate that gates the search box's expanded + focused default is tested in
 // device.test.ts, alongside the compass rose's use of the same answer.
+
+describe('renderResultRow escaping', () => {
+  // All five HTML-significant characters, including the XSS vector.
+  const RAW = `Ben & <b>Jerry's</b> "Best" >`;
+  const result = {
+    text: RAW,
+    latlng: { lat: 47.6, lng: -122.3 },
+    bounds: null,
+    properties: { City: `A&B <City>`, Region: 'WA', Addr_type: 'POI' },
+  };
+
+  function render(): HTMLElement {
+    const ul = document.createElement('ul');
+    ul.innerHTML = renderResultRow(result, 0);
+    return ul.querySelector<HTMLElement>('.sheet-result') as HTMLElement;
+  }
+
+  it('shows the raw name in the row text, without entities', () => {
+    const li = render();
+    expect(li.querySelector('.sheet-result__name')?.textContent).toBe(RAW);
+    expect(li.querySelector('.sheet-result__subtitle')?.textContent).toBe('A&B <City>, WA');
+  });
+
+  it('round-trips the raw name through dataset (geocode-bar label and Copy text)', () => {
+    const li = render();
+    // selectResultLi() uses dataset.name verbatim as the bar label and Copy text.
+    expect(li.dataset['name']).toBe(RAW);
+  });
+
+  it('puts the raw name in the tooltip, escaped once', () => {
+    const li = render();
+    expect(li.title).toBe(`#1 · ${RAW} · A&B <City>, WA · POI · 47.600000, -122.300000`);
+  });
+
+  it('injects no elements from the name', () => {
+    const li = render();
+    expect(li.querySelector('b')).toBeNull();
+  });
+});
