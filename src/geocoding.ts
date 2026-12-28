@@ -106,6 +106,57 @@ function zoomForAddrType(addrType: string): number {
   }
 }
 
+/** The slice of an esri-leaflet-geocoder result that a list row reads. */
+export interface SearchResultLike {
+  text: string;
+  latlng: { lat: number; lng: number };
+  bounds?: { getSouth(): number; getWest(): number; getNorth(): number; getEast(): number } | null;
+  properties?: Record<string, unknown> | null;
+}
+
+/**
+ * Markup for one search-result row. Pure so the escaping can be unit-tested.
+ *
+ * Every value is held RAW and escaped exactly once, at the point it is
+ * interpolated into the HTML. Attribute values (data-*, title) are decoded by the
+ * browser once, so `li.dataset.name` round-trips to the raw place name that
+ * selectResultLi() uses for the geocode-bar label and the Copy text.
+ */
+export function renderResultRow(r: SearchResultLike, i: number): string {
+  const strProp = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const name = r.text;
+  const lat = r.latlng.lat.toFixed(6);
+  const lng = r.latlng.lng.toFixed(6);
+  const boundsJson = r.bounds
+    ? JSON.stringify([[r.bounds.getSouth(), r.bounds.getWest()],
+                      [r.bounds.getNorth(), r.bounds.getEast()]])
+    : '';
+  const addrType = strProp(r.properties?.['Addr_type']);
+  const subtitle = ['City', 'Region', 'Postal']
+    .map((k) => strProp(r.properties?.[k]))
+    .filter(Boolean)
+    .join(', ');
+  // The list rows and the map markers are one numbering: row N carries the
+  // same disc as marker N, so a result can be found in either direction.
+  // Both are built from this same index — nothing to keep in sync by hand.
+  const number = i + 1;
+  const tooltip = [`#${number}`, name, subtitle, addrType, `${lat}, ${lng}`].filter(Boolean).join(' · ');
+  return (
+    `<li class="sheet-result" data-index="${i}" data-lat="${lat}" data-lng="${lng}"` +
+    ` data-name="${escapeHtml(name)}" data-bounds="${escapeHtml(boundsJson)}" data-addr-type="${escapeHtml(addrType)}" title="${escapeHtml(tooltip)}">` +
+    `  <div class="sheet-result__summary">` +
+    `    <span class="sheet-result__index">${number}</span>` +
+    `    <div class="sheet-result__main">` +
+    `      <span class="sheet-result__name">${escapeHtml(name)}</span>` +
+    (subtitle ? `      <span class="sheet-result__subtitle">${escapeHtml(subtitle)}</span>` : '') +
+    `    </div>` +
+    (addrType ? `    <span class="sheet-result__badge">${escapeHtml(addrType)}</span>` : '') +
+    `    <span class="sheet-result__arrow">&#x203A;</span>` +
+    `  </div>` +
+    `</li>`
+  );
+}
+
 // Shared references so addSearchControl can clear the drop pin / geocode bar on marker click.
 let _pinLayer: L.LayerGroup | null = null;
 let _clearSearchSelection: (() => void) | null = null;
@@ -516,43 +567,7 @@ export function addSearchControl(map: L.Map, state: AppState, showMessage: (mess
       // Build results list HTML
       const itemsHtml = data.results
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .map((r: any, i: number) => {
-          if (!r) return '';
-          const name = escapeHtml(r.text);
-          const lat = r.latlng.lat.toFixed(6);
-          const lng = r.latlng.lng.toFixed(6);
-          const boundsJson = r.bounds
-            ? JSON.stringify([[r.bounds.getSouth(), r.bounds.getWest()],
-                              [r.bounds.getNorth(), r.bounds.getEast()]])
-            : '';
-          const strProp = (v: unknown): string => (typeof v === 'string' ? v : '');
-          const addrType = escapeHtml(strProp(r.properties?.Addr_type));
-          const subtitle = ['City', 'Region', 'Postal']
-            .map((k) => strProp(r.properties?.[k]))
-            .filter(Boolean)
-            .map(escapeHtml)
-            .join(', ');
-          // The list rows and the map markers are one numbering: row N carries the
-          // same disc as marker N, so a result can be found in either direction.
-          // Both are built from this same index — nothing to keep in sync by hand.
-          const number = i + 1;
-          const tooltipParts = [`#${number}`, name, subtitle, addrType, `${lat}, ${lng}`].filter(Boolean);
-          const tooltip = escapeHtml(tooltipParts.join(' · '));
-          return (
-            `<li class="sheet-result" data-index="${i}" data-lat="${lat}" data-lng="${lng}"` +
-            ` data-name="${escapeHtml(name)}" data-bounds="${escapeHtml(boundsJson)}" data-addr-type="${addrType}" title="${tooltip}">` +
-            `  <div class="sheet-result__summary">` +
-            `    <span class="sheet-result__index">${number}</span>` +
-            `    <div class="sheet-result__main">` +
-            `      <span class="sheet-result__name">${name}</span>` +
-            (subtitle ? `      <span class="sheet-result__subtitle">${subtitle}</span>` : '') +
-            `    </div>` +
-            (addrType ? `    <span class="sheet-result__badge">${addrType}</span>` : '') +
-            `    <span class="sheet-result__arrow">&#x203A;</span>` +
-            `  </div>` +
-            `</li>`
-          );
-        })
+        .map((r: any, i: number) => (r ? renderResultRow(r as SearchResultLike, i) : ''))
         .join('');
 
       // Populate the dropdown (replaces showSheet for search results).
